@@ -10,12 +10,15 @@ import { helpText } from './help'
 import { plural } from './words'
 import { bandInfo, renderBand } from './view'
 import { renderCard } from './card'
+import { cacheMsLeft, isWarm } from './cost'
+import { renderPane } from './pane'
 
 // The only module the mod names, so it is the only place that registers hooks and the only one that
 // holds `$` (the validator lets `$` go only to functions of the same file). Everything else is pure and
 // lives apart, with tests:
 //   view.tsx    the band as a tree        card.tsx   the /tview card as a tree
 //   stats.ts    statistics and digest     layout.ts  widths, formats, what to drop
+//   cost.ts     the price of the next request   pane.tsx  the side pane as a tree
 //   help.ts     the text of /tview help   shared.ts  the colours, the short prompt, the cache TTL
 
 const five = atom({ plugin: 'tview', key: 'five' } as const, null)
@@ -33,6 +36,10 @@ const watched = atom({ plugin: 'tview', key: 'watched' } as const, null)
 const renewDay = atom({ plugin: 'tview', key: 'renewDay' } as const, null)
 const trouble = atom({ plugin: 'tview', key: 'trouble' } as const, {})
 const brief = atom({ plugin: 'tview', key: 'brief' } as const, false)
+const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
+const PANE = 'tview'
+// Requests of a running turn that began with the 5-hour limit used up, by agent and turn id
+const overOf = new Map<string, number>()
 // Requests made so far in each running turn of the main loop, by turn id; dropped when the turn completes
 const stepsOf = new Map<string, number>()
 
@@ -323,6 +330,11 @@ async function renewLeft($: EngineInterface) {
   return day === null ? null : renewDaysLeft(day, (await read($, now)) || Date.now())
 }
 
+// The engine's own word on the prompt cache: when it ends and how long it lives. Nothing before the first response.
+async function keepCache($: EngineInterface, c: { expiresAt?: number; ttl: '5m' | '1h' } | undefined) {
+  if (c) await update($, cache, () => ({ expiresAt: c.expiresAt, ttl: c.ttl }))
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await update($, now, () => Date.now())
@@ -341,6 +353,7 @@ export const register: Register = on => {
     })
     $.clock.every(120_000, () => tick(() => refreshOthers($)))
     await statSetup($)
+    await $.session.usage().then(u => keepCache($, u.promptCache)).catch(() => undefined)
     const savedDay = await $.store.get('renew:day')
     await update($, renewDay, () => (typeof savedDay === 'number' ? savedDay : null))
     // No read of the whole chat: the prompts so far come from a cheap counter, the images start at 0 and grow as they are sent
@@ -365,6 +378,7 @@ export const register: Register = on => {
     // A measure with no fill yet (right after a compaction, or in a fresh chat) leaves what is shown as it is:
     // the compaction hook or the saved record has the better figure, a dash would only erase it
     if (e.context.percent !== undefined) await update($, ctx, () => ({ percent: e.context.percent as number, tokens: e.context.tokens }))
+    await keepCache($, e.promptCache)
     await guarded($, 'stats', () => statMeasure($, e.rateLimits))
     const f = toLimit(e.rateLimits.find(r => r.kind === 'five_hour'))
     const w = toLimit(e.rateLimits.find(r => r.kind === 'seven_day'))
@@ -400,7 +414,10 @@ export const register: Register = on => {
 
   // Requests of a turn: each step is one request to the model, and the turn's token numbers are summed over
   // them. Only the position is noted (the largest wins), so a retry or a replay counts once.
-  on('turn.step', async function* (_, e, next) {
+  on('turn.step', async function* ($, e, next) {
+    const full = await read($, five).then(l => (l?.percent ?? 0) >= 100).catch(() => false)
+    const key = `${e.agentId ?? ''}:${e.turnId}`
+    if (full) overOf.set(key, (overOf.get(key) ?? 0) + 1)
     if (!e.agentId) stepsOf.set(e.turnId, Math.max(stepsOf.get(e.turnId) ?? 0, e.index + 1))
     return yield* next(e)
   })
@@ -418,12 +435,16 @@ export const register: Register = on => {
         output: u.output_tokens,
         at: t,
         steps,
+        model: u.model,
       }))
       await update($, now, () => t)
     }
     if (e.agentId) await update($, agents, ids => ids.filter(id => id !== e.agentId))
     else await guarded($, 'stats', () => persist($))
-    if (u) await guarded($, 'stats', () => statWrite($, t, (chat, day) => applyTurn(chat, day, u, !!e.agentId, t)))
+    const overKey = `${e.agentId ?? ''}:${e.turnId}`
+    const over = overOf.get(overKey) ?? 0
+    overOf.delete(overKey)
+    if (u) await guarded($, 'stats', () => statWrite($, t, (chat, day) => applyTurn(chat, day, u, !!e.agentId, t, over)))
     if (!e.agentId) await refreshOthers($)
     return next(e)
   })
@@ -458,6 +479,25 @@ export const register: Register = on => {
     return renderCard($.ui.resolve(e) as never, text, press => void $.ui.copy({ text, surface: press.surface }))
   })
 
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    // `now` ticks every minute and `agents` changes as they start and finish: both redraw the pane
+    const t = (await read($, now)) || Date.now()
+    await read($, agents)
+    const last = await read($, tokens)
+    const state = await read($, cache)
+    const model = await $.session.model().catch(() => null)
+    const msLeft = cacheMsLeft(state, last?.at, t)
+    const list = await $.agent.list().catch(() => [])
+    return renderPane($.ui.resolve(e), {
+      model,
+      tokens: (await read($, ctx))?.tokens ?? null,
+      ttl: state?.ttl ?? '1h',
+      warmMinutes: isWarm(msLeft, model, last?.model) ? Math.ceil((msLeft as number) / 60_000) : null,
+      hasLimits: (await read($, five)) !== null,
+      agents: list.map(a => ({ description: a.description, type: a.type, status: a.status, model: a.model, tokens: a.tokenCount, usd: a.cost?.usd })),
+    })
+  })
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     // A survey in the slot no longer hides the band (0.54.9): the user reads the limits before answering
     const { Box } = $.ui.resolve(e)
@@ -476,6 +516,8 @@ export const register: Register = on => {
       agents: (await read($, agents)).length,
       renewDays: await renewLeft($),
       others: await read($, others),
+      model: await $.session.model().catch(() => null),
+      cache: await read($, cache),
     }
     // For /tview debug: the width the app gave the band and what of it was kept
     const info = bandInfo(data, 'Svg' in ui && ui.Svg !== undefined)
@@ -484,6 +526,7 @@ export const register: Register = on => {
       toggleShort: () => void update($, brief, v => !v),
       // The limits are shared by all chats: pressing one takes the last reading any chat saved
       refresh: () => void restoreLimits($).catch(() => undefined),
+      openPane: () => void guarded($, 'open', () => $.ui.open({ id: PANE, title: 'tview' })),
       // Windows sets OS=Windows_NT; macOS does not set it. If `OS` is not given, the Windows variables
       // tell the same (`ComSpec`, `SystemRoot`); a failed start is kept for /tview debug, not thrown
       open: link => void guarded($, 'open', async () => {

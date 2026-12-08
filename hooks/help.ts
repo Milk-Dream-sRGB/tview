@@ -17,6 +17,7 @@ const RU = (brief: string): Text => ({
       ['Дуга · 25%', 'Сколько израсходовано от 5-часового лимита; дуга заполняется в 16 шагов. До 5% значок и процент бледно-зелёные (окно только началось), с 96% бледно-красные.'],
       ['Пять сегментов', 'До сброса 5-часового лимита: по сегменту на час, ближайший тает по минутам. Числа нет. Бледно-жёлтая, когда осталось меньше 15 минут, бледно-красная меньше 5.'],
       ['Спидометр · 106k', 'Токены в контексте этого чата, стрелка и дуга показывают долю окна. Прочерк значит, что данных ещё нет (новый чат или только что был /compact). Значок бледно-оранжевый с 200k токенов и красный с 400k.'],
+      ['≈5%', 'Сколько 5-часового лимита заберёт следующий запрос только на повторную отправку чата (ответ и новый текст сверху). Оценка, подогнанная под тариф Pro, может ошибаться раза в полтора. Без подписки показывает доллары.'],
       ['Серая середина · 825k', 'Токены, прочитанные из кеша на последнем ходу. За ход их бывает много: контекст читается заново при каждом шаге.'],
       ['Снежинка', 'До остывания кеша: шесть лучей, каждый десять минут, гаснут по одному. Все погасли значит кеш остыл. Числа нет.'],
       ['Яркая середина · 10k', 'Токены, записанные в кеш на последнем ходу: новое, что попало в контекст.'],
@@ -29,6 +30,7 @@ const RU = (brief: string): Text => ({
       ['Точка в углу недельного значка', 'Продление подписки (дату задаёт /tview renew). Бледно-зелёная, за неделю до продления жёлтая, за два дня красная. Пока отладка, бледно-зелёная точка видна всегда.'],
     ]],
     ['Кнопки', [
+      ['Спидометр', 'Нажатие на значок контекста открывает боковую панель: цена следующего запроса и агенты чата.'],
       ['Две строки', 'Это short. Нажмите, и к следующему вашему сообщению мод незаметно добавит короткую просьбу отвечать по делу (яркая вторая строка с точкой значит включено). После отправки выключается сам, повторное нажатие отменяет.'],
       ['Что добавляется', brief],
       ['Квадрат на квадрате', 'Нажатие открывает этот чат (значки объяснены ниже).'],
@@ -56,6 +58,7 @@ const EN = (brief: string): Text => ({
       ['Arc · 25%', 'How much of the 5-hour limit is spent; the arc fills in 16 steps. Up to 5% the icon and percent are pale green (the window just began), from 96% pale red.'],
       ['Five segments', 'Time to the 5-hour limit reset: one segment per hour, the nearest one drains by the minute. No number. Pale yellow under 15 minutes left, pale red under 5.'],
       ['Gauge · 106k', 'Tokens in this chat\'s context; the needle and the arc show its share of the window. A dash means no data yet (a new chat or right after /compact). The icon turns pale orange from 200k tokens and red from 400k.'],
+      ['≈5%', 'How much of the 5-hour limit the next request takes just to send the chat again (the answer and new text come on top). An estimate fitted on a Pro plan, good to about one and a half times. Off a subscription it shows dollars.'],
       ['Grey core · 825k', 'Tokens read from the cache on the last turn. A turn can read a lot: the context is read again at every step.'],
       ['Snowflake', 'Until the cache cools: six arms, ten minutes each, going dark one by one. All dark means the cache is cold. No number.'],
       ['Bright core · 10k', 'Tokens written to the cache on the last turn: what is new in the context.'],
@@ -68,6 +71,7 @@ const EN = (brief: string): Text => ({
       ['Dot on the weekly icon', 'The subscription renewal (set the day with /tview renew). Pale green, yellow a week before, red two days before. While tuning, a pale green dot is always shown.'],
     ]],
     ['Buttons', [
+      ['Gauge', 'Pressing the context icon opens a side pane: the price of the next request and the agents of the chat.'],
       ['Two lines', 'This is short. Press it, and the mod quietly adds a short ask to answer to the point to your next message (a bright second line with a dot means on). It turns itself off after sending; pressing again cancels.'],
       ['What is added', brief],
       ['Square over a square', 'Pressing it opens that chat (the icons are explained below).'],

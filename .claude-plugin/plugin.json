@@ -1,7 +1,7 @@
 {
   "name": "tview",
-  "version": "0.54.25",
-  "description": "A band above the prompt: context tokens and the 5-hour and weekly limits. The asterisk is the cache timer. Press the 5-hour limit to refresh the data, the parallel lines to make the answer as short as possible.",
+  "version": "0.55.0",
+  "description": "A band above the prompt: context tokens and the 5-hour and weekly limits. The asterisk is the cache timer. The ≈ figure is what the next request takes. Press the context icon for the side pane, the 5-hour limit to refresh the data, the parallel lines to make the answer as short as possible.",
   "types": "./types/index.d.ts",
   "author": {
     "name": "Aleksey Novoselov"

@@ -11,10 +11,10 @@ import { W } from './words'
 type Tok = { fresh: number; read: number; written: number; out: number }
 
 // One chat, from its first message to its last
-export type ChatRec = { id: string; start: number; last: number; msgs: number; images: number; tok: Tok; agentTok: Tok }
+export type ChatRec = { id: string; start: number; last: number; msgs: number; images: number; tok: Tok; agentTok: Tok; over?: number }
 
 // One chat on one local calendar day; `hours` counts its messages per hour of the day
-export type DayChat = { date: string; id: string; msgs: number; images: number; tok: Tok; agentTok: Tok; hours: number[] }
+export type DayChat = { date: string; id: string; msgs: number; images: number; tok: Tok; agentTok: Tok; hours: number[]; over?: number }
 
 // A limit window (5 hours or a week): when it was first seen, the highest percent, when it reached HIT
 export type WinRec = { id: string; t: number; peak: number; hitAt?: number }
@@ -118,6 +118,9 @@ export function digest(data: Dataset, rangeDays: number, now: number, lang: Lang
     tech.push(w.weekly(hit.length, week.length, hit.length > 0 ? w.dayIn[argmax(byDay)] ?? null : null, HIT))
   }
 
+  const over = sum(days.map(d => d.over ?? 0))
+  if (over > 0) tech.push(w.over(over))
+
   const tok = days.reduce((a, d) => ({ fresh: a.fresh + d.tok.fresh, written: a.written + d.tok.written, out: a.out + d.tok.out, read: a.read + d.tok.read }), zeroTok())
   const agent = sum(days.map(d => work(d.agentTok)))
   const all = work(tok) + agent
@@ -211,7 +214,12 @@ export function applyMessage(chat: ChatRec, day: DayChat, pictures: number, t: n
 }
 
 // A chat and its day after a finished turn; a subagent's tokens go to their own column
-export function applyTurn(chat: ChatRec, day: DayChat, u: Usage, isAgent: boolean, t: number) {
+// `over`: requests of the turn that began with the 5-hour limit already used up (the app finishes the step)
+export function applyTurn(chat: ChatRec, day: DayChat, u: Usage, isAgent: boolean, t: number, over = 0) {
+  if (over > 0) {
+    chat.over = (chat.over ?? 0) + over
+    day.over = (day.over ?? 0) + over
+  }
   for (const tok of [isAgent ? chat.agentTok : chat.tok, isAgent ? day.agentTok : day.tok]) {
     tok.fresh += u.input_tokens
     tok.read += u.cache_read_input_tokens

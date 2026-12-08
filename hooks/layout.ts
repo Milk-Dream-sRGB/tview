@@ -43,7 +43,7 @@ export const chatCounts = (turns: number | null, images: number | null) =>
   images ? `${turns ?? '—'}/${images}` : turns === null ? null : `${turns}`
 
 // What goes first when the band is narrow (the user's order, 0.48). What is not here (the limits, the dots) never goes.
-export const DROP = ['fresh', 'steps', 'output', 'written', 'read', 'turns', 'short', 'cache', 'agents', 'ctx']
+export const DROP = ['fresh', 'steps', 'output', 'written', 'read', 'turns', 'short', 'cache', 'agents', 'next', 'ctx']
 
 // A separator is a thin line between groups; it takes SEP_W cells and goes with its neighbours
 export const SEP_W = 2

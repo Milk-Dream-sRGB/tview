@@ -82,7 +82,7 @@ A write is unavoidable for new text. What hurts is the **extra** one:
 - While the limit is below 100%, the cache lives about 1 hour (subscription). At 97% nothing changes.
 - The lifetime drops to 5 minutes when the session goes into **usage overage** (paid volume beyond the plan). This is my understanding of how the engine behaves, not confirmed by official documentation.
 - Without Extra usage, at 100% you are simply stopped until the reset; the cache is not shortened.
-- The mod always counts by the hour (`CACHE_TTL_MS`), so in overage the snowflake may be wrong.
+- The snowflake takes the lifetime from the engine, so it follows the 5 minutes of overage.
 
 **Scenario:** 97%, reset in 20 minutes, cache has 40 minutes left. Waiting for the reset is sensible: the cache survives the wait (40 > 20), and you continue on a fresh window. One limit: do not wait longer than what is left until the cache cools.
 A single agent turn with 3-5M of reads can eat the remaining 3% and throw you into a block in the middle of a task.
@@ -117,7 +117,7 @@ Leaving until tomorrow with a different task: a new chat with a short summary.
 
 ## 9. Known limitations of the mod
 
-- The cache lifetime is fixed at 1 hour; in overage (5 minutes) the snowflake does not know.
+- The snowflake follows what the engine says of the cache (1 hour or 5 minutes); before the first response of a chat it assumes an hour.
 - After a manual `/compact` the snowflake does not update.
 - The band sums per turn, so "write 8k" may be one large tool result, not your text.
 - When exactly the engine writes the new context after `/compact` (immediately or on the first turn) is not known for certain; the calculations assume the first turn.

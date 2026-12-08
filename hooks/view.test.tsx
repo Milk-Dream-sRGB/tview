@@ -25,7 +25,7 @@ const input = (over: Partial<BandInput> = {}): BandInput => ({
   ...over,
 })
 const calls: string[] = []
-const acts = { toggleShort: () => void calls.push('short'), open: (l: string) => void calls.push(`open ${l}`), refresh: () => void calls.push('refresh') }
+const acts = { toggleShort: () => void calls.push('short'), open: (l: string) => void calls.push(`open ${l}`), refresh: () => void calls.push('refresh'), openPane: () => void calls.push('pane') }
 const draw = (over: Partial<BandInput> = {}) => renderBand(fakeUi, input(over), acts)
 
 test('band: every item of a roomy band is drawn with its value', () => {
@@ -33,7 +33,7 @@ test('band: every item of a roomy band is drawn with its value', () => {
   for (const want of ['◔ 25%', '↺ 2', '○ 106k', '⋯ 17', '◉ 825k', '✎ 10k', '↓ 5k', '△ 50', '◑ 62%']) {
     expect(texts).toContain(want.replace(/ /g, ' '))
   }
-  expect(buttons(draw()).map(b => b.props.key)).toEqual(['five', 'short'])
+  expect(buttons(draw()).map(b => b.props.key)).toEqual(['five', 'short', 'ctx'])
   expect(texts).toContain('≡ 68/19')
 })
 
@@ -55,6 +55,15 @@ test('band: pressing the 5-hour limit refreshes the limits, the weekly one is no
   ;(button(draw(), 'five')?.props.onPress as () => void)()
   expect(button(draw(), 'week')).toBeUndefined()
   expect(calls).toEqual(['refresh'])
+})
+
+test('band: the context opens the pane, and the price of the next request stands beside it', () => {
+  calls.length = 0
+  ;(button(draw(), 'ctx')?.props.onPress as () => void)()
+  expect(calls).toEqual(['pane'])
+  expect(shown(draw({ model: 'claude-sonnet-5-5', cache: { expiresAt: T - MIN, ttl: '1h' } }))).toContain('≈2%')
+  expect(shown(draw({ model: 'claude-sonnet-5-5', cache: { expiresAt: T + MIN, ttl: '1h' } }))).toContain('≈0%')
+  expect(shown(draw()).some(s => s.startsWith('≈'))).toBe(false)
 })
 
 test('band: the short button shows its state, and pressing runs the actions', () => {
@@ -174,7 +183,7 @@ test('band: with Svg the icons are drawn as vectors and the presses are kept', (
   expect(shown(tree)).toContain('62%')
   // the countdown and the cache timer have no digits any more
   expect(shown(tree).some(t => /^[↺△]/.test(t))).toBe(false)
-  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short'])
+  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'ctx'])
   calls.length = 0
   ;(button(tree, 'short')?.props.onPress as () => void)()
   expect(calls).toEqual(['short'])
@@ -190,7 +199,7 @@ test('band: the context icon turns pale orange from 200k and red from 400k, the 
 })
 
 test('band: the snowflake is not a button, and without Svg the cache stays a plain glyph', () => {
-  expect(buttons(draw()).map(b => b.props.key)).toEqual(['five', 'short'])
+  expect(buttons(draw()).map(b => b.props.key)).toEqual(['five', 'short', 'ctx'])
 })
 
 test('band: the token icons do not come and go with the digits of the numbers', () => {

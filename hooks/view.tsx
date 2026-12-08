@@ -1,6 +1,8 @@
 import type { ClientElements, ElementConstructor, SvgProps } from 'claude-code'
 
 import type { Limit, Tokens } from '../types'
+import { cacheMsLeft, fmtShare, fmtUsd, isWarm, stepCost } from './cost'
+import type { CacheState } from './cost'
 import { CACHE_TTL_MS, DOT_GREEN, PALE_ORANGE, PALE_RED, PALE_YELLOW, renewBadge } from './shared'
 import { agentsIcon, writeIcon, cacheIcon, chatIcon, ctxIcon, fiveIcon, inputIcon, outputIcon, readIcon, resetIcon, shortIcon, stepsIcon, turnsIcon, weekIcon } from './icons'
 import { NB, GAP, SEP_W, isSep, cacheLeft as cacheText, fitRow, fmt, chatCounts, pie, resetLeft, slot } from './layout'
@@ -22,10 +24,13 @@ export type BandInput = {
   // Days to the subscription renewal, null while the day is not set
   renewDays: number | null
   others: { at: number; link: string }[]
+  // The current model and what the engine says of the prompt cache, for the price of the next request
+  model?: string | null
+  cache?: CacheState | null
 }
 // `Svg` exists on the desktop only; without it the glyph in `text` is drawn
 type BandUi = ClientElements & { Svg?: ElementConstructor<SvgProps> }
-type BandActions = { toggleShort: () => void; open: (link: string) => void; refresh: () => void }
+type BandActions = { toggleShort: () => void; open: (link: string) => void; refresh: () => void; openPane: () => void }
 
 // 5-hour limit: green up to 5% (a fresh window), the usual colour from 6 to 95, red from 96
 const alert = (p: number) => (Math.round(p) >= 96 ? PALE_RED : Math.round(p) <= 5 ? DOT_GREEN : undefined)
@@ -103,7 +108,11 @@ export function bandInfo(v: BandInput, svg = false) {
   const c = v.ctx
   const tk = v.tokens
   const ctxValue = c === null ? undefined : c.tokens !== undefined ? fmt(c.tokens) : `${c.percent}%`
-  const cacheMs = tk ? CACHE_TTL_MS - (t - tk.at) : null
+  const cacheMs = cacheMsLeft(v.cache, tk?.at, t)
+  // What the next request takes: a share of the 5-hour limit, dollars off a subscription
+  const step = c?.tokens !== undefined ? stepCost(v.model, c.tokens, v.cache?.ttl) : null
+  const nextCost = step ? (isWarm(cacheMs, v.model, tk?.model) ? step.warm : step.cold) : null
+  const nextText = nextCost === null ? null : f ? `≈${fmtShare(nextCost.five)}` : `≈${fmtUsd(nextCost.usd)}`
   // The last turn's numbers describe a cache that has cooled: they show a dash until the next turn
   const lt = tk && !(cacheMs !== null && cacheMs <= 0) ? tk : null
   const dots = v.others.filter(o => CACHE_TTL_MS - (t - o.at) > 0)
@@ -117,10 +126,13 @@ export function bandInfo(v: BandInput, svg = false) {
   ]
 
   // Middle, in the true centre: context, turns, the share of the limit of an expensive turn, the cache timer, agents
+  const ctxItem = withIcon('ctx', slot(c === null ? '○' : pie(c.percent), ctxValue ?? null), ctxIcon(c === null ? null : c.percent, ctxColor(c?.tokens)), ctxValue ?? '—', 'Context', svg)
   const mid: Item[] = [
-    withIcon('ctx', slot(c === null ? '○' : pie(c.percent), ctxValue ?? null), ctxIcon(c === null ? null : c.percent, ctxColor(c?.tokens)), ctxValue ?? '—', 'Context', svg),
+    // The price stands right beside the context it belongs to, so the context gives up its trailing blank
+    nextText && ctxItem.trail ? { ...ctxItem, trail: 0, text: ctxItem.text.slice(0, -ctxItem.trail) } : ctxItem,
+    ...(nextText ? [{ key: 'next', text: nextText, dim: true }] : []),
     withIcon('turns', slot('≡', chatCounts(v.turns, v.images)), turnsIcon(), chatCounts(v.turns, v.images) ?? undefined, 'Turns and images', svg),
-    withIcon('cache', slot('△', tk ? cacheText(cacheMs as number) : null), cacheIcon(cacheMs, cacheMs !== null && cacheMs > 0 ? (cacheMs < 5 * 60_000 ? PALE_RED : cacheMs < 15 * 60_000 ? PALE_YELLOW : undefined) : undefined), undefined, 'Time until the cache cools', svg),
+    withIcon('cache', slot('△', cacheMs === null ? null : cacheText(cacheMs)), cacheIcon(cacheMs, cacheMs !== null && cacheMs > 0 ? (cacheMs < 5 * 60_000 ? PALE_RED : cacheMs < 15 * 60_000 ? PALE_YELLOW : undefined) : undefined), undefined, 'Time until the cache cools', svg),
     ...(v.agents > 0 ? [withIcon('agents', slot('◈', String(v.agents)), agentsIcon(v.agents), String(v.agents), 'Running subagents', svg)] : []),
   ]
 
@@ -177,6 +189,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
     <Box key={it.key} columnGap={0}>
       {pressable(it, onPress)}
       {it.value ? <Text wrap="truncate" color={it.dim ? DIM_TEXT : it.color}>{it.value}</Text> : null}
+      {it.trail ? <Box width={it.trail} height={1} flexShrink={0} /> : null}
     </Box>
   )
   // An item that keeps its value on screen and takes the press over all of it: a transparent Button lies over the whole box
@@ -195,6 +208,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
     isSep(it) || it.pad ? <Box key={it.key} width={[...it.text].length} height={1} />
     : it.key === 'short' ? (vector(it) ? pressable(it, act.toggleShort) :<Button key="short" plain label={it.text} onPress={act.toggleShort} />)
     : it.key === 'five' ? (vector(it) ? pressableValue(it, act.refresh) : overValue(it, act.refresh))
+    : it.key === 'ctx' ? (vector(it) ? pressableValue(it, act.openPane) : overValue(it, act.openPane))
     : it.link && vector(it) ? pressable({ ...it, key: `go${it.key}` }, () => act.open(it.link as string))
     : it.link
       ? (

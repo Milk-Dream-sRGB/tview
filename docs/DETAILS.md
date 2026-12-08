@@ -43,6 +43,12 @@ Vector icons of one family (16 px grid, 1.5 px stroke, the unfilled part at 28%)
 
 Numbers: `k` is thousands, `M` is millions. Tokens are summed over the whole last turn.
 
+## The next request and the side pane
+
+The grey `≈` figure beside the context is what the next request takes of the 5-hour limit just to send the chat again: little while the cache is warm, much more once it has cooled or after a change of model. The answer, new text and every further request of the turn come on top. It is an estimate fitted on a Pro plan (Anthropic does not publish how the limits count), good to about one and a half times; off a subscription it shows dollars at API prices.
+
+Pressing the context icon opens a side pane: that price with the share of the week and the dollars, and the agents of the chat with their model, tokens and cost.
+
 ## Statistics
 
 The mod quietly collects numbers (numbers only, message text is never stored) and shows them on `/tview` as a card right in the chat, with a `copy` button. They live in the mod's own store under `stat:…` keys, apart from what the band shows. History starts the day the collector was switched on (the last row of the card says «since»); while the app is closed the mod sees nothing.
@@ -159,7 +165,7 @@ Hooks and everything that talks to the engine (`$`) live in one file; the rest i
 - Limits are shared by all chats through one saved reading (written after each turn). A chat takes it when it opens and when you press the 5-hour limit; nothing polls it.
 - Data sources: `session.measure` (limits and context), `turn.complete` (a turn's tokens), `agent.spawn` and a subagent's `turn.complete` (the `◈` icon), a timer every minute (countdowns and the agent list check), the app's chat list every two minutes (the dots).
 - Drawn in `AbovePrompt` as three groups: left, middle (in the true centre) and right. Left: 5h limit, reset, a gap, `short`. Middle: context, turns, the snowflake, agents. Right: cache read and write, input, output, a gap, the other chats' places (two always kept), a gap, the weekly limit. The width is taken from the band's real width.
-- Narrow window guard: if the two groups do not fit, the excess is removed whole, not cut with an ellipsis. Order: new input, requests, output, cache write, cache read, stack, `short`, snowflake, orbit, context. The limits, the dots and the weekly limit always stay.
+- Narrow window guard: if the two groups do not fit, the excess is removed whole, not cut with an ellipsis. Order: new input, requests, output, cache write, cache read, stack, `short`, snowflake, orbit, the `≈` figure, context. The limits, the dots and the weekly limit always stay.
 
 ## Settings
 
