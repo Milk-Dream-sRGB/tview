@@ -47,7 +47,7 @@ Numbers: `k` is thousands, `M` is millions. Tokens are summed over the whole las
 
 The grey `≈` figure beside the context is what the next request takes of the 5-hour limit just to send the chat again: little while the cache is warm, much more once it has cooled or after a change of model. The answer, new text and every further request of the turn come on top. It is an estimate fitted on a Pro plan (Anthropic does not publish how the limits count), good to about one and a half times; off a subscription it shows dollars at API prices.
 
-Pressing the context icon opens a side pane: that price with the share of the week and the dollars, and the agents of the chat with their model, tokens and cost.
+Pressing the context icon opens a side pane: that price with the share of the week and the dollars, and the agents of the chat with their model, tokens and cost. Bars show the context, the life of the cache and, for each limit, what is used (grey), what the request adds and, in orange, what it would add on a cooled cache.
 
 ## Statistics
 

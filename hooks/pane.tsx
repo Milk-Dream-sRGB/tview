@@ -1,10 +1,11 @@
 // The side pane as a tree: what the next request costs, and the agents of this chat. Pure.
 
-import type { ClientElements } from 'claude-code'
+import type { ClientElements, ElementConstructor, SvgProps } from 'claude-code'
 
-import { aboutShare, aboutUsd, fmtUsd, priceOf, stepCost } from './cost'
-import type { Cost } from './cost'
+import { BAR_H, BAR_W, cacheBar, contextBar, limitBar } from './bars'
+import { aboutShare, aboutUsd, fmtShare, fmtUsd, priceOf, stepCost } from './cost'
 import { fmt } from './layout'
+import { PALE_ORANGE } from './shared'
 
 export type PaneAgent = { description: string; type: string; status: string; model?: string; tokens: number; usd?: number }
 export type PaneInput = {
@@ -13,31 +14,57 @@ export type PaneInput = {
   ttl: '5m' | '1h'
   // Minutes left to the cache, null when the next request has to write it anew
   warmMinutes: number | null
-  // Off a subscription there are no limits to take a share of
-  hasLimits: boolean
+  // The context's share of the window
+  ctxPercent: number
+  // Percent used of each limit; null off a subscription, where there are none to take a share of
+  five: number | null
+  week: number | null
   agents: PaneAgent[]
 }
 
-const price = (c: Cost, hasLimits: boolean) =>
-  hasLimits ? `${aboutShare(c.five)} от 5 часов · ${aboutShare(c.week)} недели · ${fmtUsd(c.usd)}` : aboutUsd(c.usd)
-
 const MARK: Record<string, string> = { running: '●', completed: '✓', failed: '✕', killed: '✕' }
 
-export function renderPane({ Box, Text }: ClientElements, v: PaneInput) {
+// `Svg` exists on the desktop only; without it the numbers stand alone
+type PaneUi = ClientElements & { Svg?: ElementConstructor<SvgProps> }
+
+export function renderPane({ Box, Text, Svg }: PaneUi, v: PaneInput) {
   const step = v.tokens === null ? null : stepCost(v.model, v.tokens, v.ttl)
   const name = priceOf(v.model)?.name ?? v.model ?? '—'
   const warm = v.warmMinutes !== null
+  const now = step ? (warm ? step.warm : step.cold) : null
+
+  const bar = (source: string, alt: string) => (Svg ? <Svg source={source} alt={alt} width={BAR_W} height={BAR_H} /> : null)
+  // One limit: how full it is, and what the request adds now and would add on a cooled cache
+  const limit = (key: 'five' | 'week', label: string, used: number) => (
+    <Box key={key} flexDirection="column">
+      <Box columnGap={1}>
+        <Text>{`${label} ${fmtShare(used)}`}</Text>
+        {now ? <Text dimColor>{`запрос ${aboutShare(now[key])}`}</Text> : null}
+        {step && warm ? <Text color={PALE_ORANGE}>{`остывший ${aboutShare(step.cold[key])}`}</Text> : null}
+      </Box>
+      {bar(limitBar(used, now?.[key] ?? 0, step?.cold[key] ?? 0), `${label}: ${fmtShare(used)}`)}
+    </Box>
+  )
+  const most = Math.max(1, ...v.agents.map(a => a.tokens))
 
   return (
     <Box flexDirection="column" rowGap={1}>
-      <Box key="step" flexDirection="column">
-        <Text bold>Следующий запрос</Text>
-        <Text dimColor>{`${name} · ${v.tokens === null ? 'размер чата ещё не известен' : `${fmt(v.tokens)} токенов`}`}</Text>
-        <Text>{warm ? `Кеш тёплый, ещё ${v.warmMinutes} мин` : 'Кеш остыл'}</Text>
-        {step ? <Text>{price(warm ? step.warm : step.cold, v.hasLimits)}</Text> : null}
-        {step && warm ? <Text dimColor>{`Если остынет: ${price(step.cold, v.hasLimits)}`}</Text> : null}
-        <Text dimColor>Это только повторная отправка чата: ответ, новый текст и следующие запросы хода сверху.</Text>
+      <Box key="chat" flexDirection="column">
+        <Text bold>{`${name} · ${v.tokens === null ? 'размер чата ещё не известен' : `${fmt(v.tokens)} токенов`}`}</Text>
+        {v.tokens === null ? null : bar(contextBar(v.ctxPercent, v.tokens), 'Контекст')}
       </Box>
+      <Box key="cache" flexDirection="column">
+        <Text>{warm ? `Кеш тёплый, ещё ${v.warmMinutes} мин` : 'Кеш остыл'}</Text>
+        {bar(cacheBar(v.warmMinutes ?? 0, v.ttl), 'Кеш')}
+      </Box>
+      {v.five === null ? null : limit('five', '5 часов', v.five)}
+      {v.week === null ? null : limit('week', 'Неделя', v.week)}
+      {step && now ? (
+        <Text key="usd" dimColor>
+          {warm ? `По ценам API: ${fmtUsd(now.usd)}, остывший ${fmtUsd(step.cold.usd)}` : `По ценам API: ${aboutUsd(now.usd)}`}
+        </Text>
+      ) : null}
+      <Text key="note" dimColor>Это только повторная отправка чата: ответ, новый текст и следующие запросы хода сверху.</Text>
       <Box key="agents" flexDirection="column">
         <Text bold>Агенты</Text>
         {v.agents.length === 0 ? <Text dimColor>В этом чате их сейчас нет.</Text> : null}
@@ -47,6 +74,7 @@ export function renderPane({ Box, Text }: ClientElements, v: PaneInput) {
             <Text dimColor>
               {`  ${[a.type, priceOf(a.model)?.name ?? a.model, `${fmt(a.tokens)} токенов`, a.usd === undefined ? undefined : fmtUsd(a.usd)].filter(Boolean).join(' · ')}`}
             </Text>
+            {bar(contextBar((a.tokens / most) * 100, 0), 'Токены агента')}
           </Box>
         ))}
       </Box>

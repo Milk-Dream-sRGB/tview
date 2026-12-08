@@ -488,12 +488,15 @@ export const register: Register = on => {
     const model = await $.session.model().catch(() => null)
     const msLeft = cacheMsLeft(state, last?.at, t)
     const list = await $.agent.list().catch(() => [])
-    return renderPane($.ui.resolve(e), {
+    const ui = $.ui.resolve(e)
+    return renderPane({ ...ui, Svg: 'Svg' in ui ? ui.Svg : undefined } as never, {
       model,
       tokens: (await read($, ctx))?.tokens ?? null,
+      ctxPercent: (await read($, ctx))?.percent ?? 0,
       ttl: state?.ttl ?? '1h',
       warmMinutes: isWarm(msLeft, model, last?.model) ? Math.ceil((msLeft as number) / 60_000) : null,
-      hasLimits: (await read($, five)) !== null,
+      five: (await read($, five))?.percent ?? null,
+      week: (await read($, week))?.percent ?? null,
       agents: list.map(a => ({ description: a.description, type: a.type, status: a.status, model: a.model, tokens: a.tokenCount, usd: a.cost?.usd })),
     })
   })
