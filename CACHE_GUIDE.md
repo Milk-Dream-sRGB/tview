@@ -13,7 +13,7 @@ This is a user guide, not part of the mod's README.
 
 | Icon | Name | Meaning |
 |---|---|---|
-| Bright box, grey core | Cache read | How many context tokens the server took from the ready cache. Cheap: about 0.1 of the price of regular input |
+| Bright box, grey core | Cache read | How many context tokens the server took from the ready cache. Cheap: 0.05 of the price of regular input on Sonnet 5.5 and Opus 5.5, 0.025 on Fable 5.2 |
 | Faint box, bright core | Cache write | New tokens added to the cache on this turn. 1.25× (up to 2× on the one-hour cache) of regular input |
 | Inverted stack | Requests in the turn (0.53.0) | How many requests to the model the turn made; it stands after the cache write. It explains where a large read comes from: context × number of requests |
 | Dot at the bottom | New input | Tokens outside the cache: the tail after the last cache mark. **Not the size of your message.** Since 0.53.0 it shows only from 50 per turn (odd behaviour, a possible cache miss) |
@@ -40,16 +40,16 @@ For a breakdown of the context by composition (instructions, tools, history, fil
 
 ## 4. What it costs (in "regular input tokens")
 
-Anthropic does not publish the exact weights of the subscription limit. A rough guide using API coefficients:
+Anthropic does not publish the exact weights of the subscription limit. A rough guide using API price ratios (as of December 2026):
 
 | Item | Coefficient |
 |---|---|
-| Cache read | 0.1× |
+| Cache read | 0.05× (Sonnet 5.5, Opus 5.5), 0.025× (Fable 5.2) |
 | Cache write | 1.25× (one-hour cache up to 2×) |
 | New input | 1× |
 | Output | ~5× |
 
-Example turn: read 3.0M, write 88k, output 36k ≈ 300k + ~110-175k + ~180k ≈ **600-650k** conventional tokens. The read gives about half, although in number it is tens of times bigger than the rest.
+Example turn: read 3.0M, write 88k, output 36k ≈ 150k + ~110-175k + ~180k ≈ **450-500k** conventional tokens (Sonnet 5.5 or Opus 5.5). The read gives about a third, although in number it is tens of times bigger than the rest.
 
 Look up the real price of 1% of the limit in `/tview` ("how many tokens 1% of the limit costs", the most expensive chat). It is more reliable than the coefficients above.
 
@@ -108,9 +108,9 @@ Rules:
 
 | Scenario | Cost (conventional tokens) |
 |---|---|
-| Compact and leave | read 176k (0.1×) + summary (~15-30k × 5) + write of the new ~70k ≈ 170-250k |
+| Compact and leave | read 176k (0.05×) + summary (~15-30k × 5) + write of the new ~70k ≈ 170-300k |
 | Leave without compacting, return after the cache cooled | write of all 176k ≈ 220-350k |
-| Every next turn of 17 steps | read 176k against 70k: ~300k against ~120k |
+| Every next turn of 17 steps | read 176k against 70k: ~150k against ~60k |
 
 Conclusion: a compact before a long absence (more than ~40 minutes until the cache cools) pays off, roughly within one turn. For up to ~40 minutes it is not needed for the sake of the cache.
 Leaving until tomorrow with a different task: a new chat with a short summary.
