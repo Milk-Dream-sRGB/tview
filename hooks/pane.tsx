@@ -2,7 +2,7 @@
 
 import type { ClientElements } from 'claude-code'
 
-import { fmtShare, fmtUsd, priceOf, stepCost } from './cost'
+import { aboutShare, aboutUsd, fmtUsd, priceOf, stepCost } from './cost'
 import type { Cost } from './cost'
 import { fmt } from './layout'
 
@@ -19,7 +19,7 @@ export type PaneInput = {
 }
 
 const price = (c: Cost, hasLimits: boolean) =>
-  hasLimits ? `≈${fmtShare(c.five)} от 5 часов · ≈${fmtShare(c.week)} недели · ${fmtUsd(c.usd)}` : `≈${fmtUsd(c.usd)}`
+  hasLimits ? `${aboutShare(c.five)} от 5 часов · ${aboutShare(c.week)} недели · ${fmtUsd(c.usd)}` : aboutUsd(c.usd)
 
 const MARK: Record<string, string> = { running: '●', completed: '✓', failed: '✕', killed: '✕' }
 

@@ -62,8 +62,13 @@ test('band: the context opens the pane, and the price of the next request stands
   ;(button(draw(), 'ctx')?.props.onPress as () => void)()
   expect(calls).toEqual(['pane'])
   expect(shown(draw({ model: 'claude-sonnet-5-5', cache: { expiresAt: T - MIN, ttl: '1h' } }))).toContain('≈2%')
-  expect(shown(draw({ model: 'claude-sonnet-5-5', cache: { expiresAt: T + MIN, ttl: '1h' } }))).toContain('≈0%')
+  expect(shown(draw({ model: 'claude-sonnet-5-5', cache: { expiresAt: T + MIN, ttl: '1h' } }))).toContain('<0.1%')
   expect(shown(draw()).some(s => s.startsWith('≈'))).toBe(false)
+  // the figure has a box of its own with room to spare, so it is never cut
+  const cold = draw({ model: 'claude-sonnet-5-5', cache: { expiresAt: T - MIN, ttl: '1h' } })
+  const box = all(cold).find(n => n.type === 'Box' && n.props.key === 'next')
+  expect(box?.props.width).toBe(5)
+  expect(box?.props.flexShrink).toBe(0)
 })
 
 test('band: the short button shows its state, and pressing runs the actions', () => {

@@ -66,3 +66,6 @@ export const isWarm = (msLeft: number | null, model: string | null | undefined, 
 // A share of a limit: whole from 1, a tenth below, 0 for less than a twentieth
 export const fmtShare = (p: number) => `${p >= 1 ? Math.round(p) : Math.round(p * 10) / 10}%`
 export const fmtUsd = (usd: number) => (usd > 0 && usd < 0.01 ? '<$0.01' : `$${usd.toFixed(2)}`)
+// An estimate as it is shown: `≈5%`; too small for a tenth reads `<0.1%`, since `≈0%` looked broken
+export const aboutShare = (p: number) => (p < 0.05 ? '<0.1%' : `≈${fmtShare(p)}`)
+export const aboutUsd = (usd: number) => (usd > 0 && usd < 0.01 ? fmtUsd(usd) : `≈${fmtUsd(usd)}`)

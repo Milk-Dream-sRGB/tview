@@ -1,7 +1,7 @@
 import type { ClientElements, ElementConstructor, SvgProps } from 'claude-code'
 
 import type { Limit, Tokens } from '../types'
-import { cacheMsLeft, fmtShare, fmtUsd, isWarm, stepCost } from './cost'
+import { aboutShare, aboutUsd, cacheMsLeft, isWarm, stepCost } from './cost'
 import type { CacheState } from './cost'
 import { CACHE_TTL_MS, DOT_GREEN, PALE_ORANGE, PALE_RED, PALE_YELLOW, renewBadge } from './shared'
 import { agentsIcon, writeIcon, cacheIcon, chatIcon, ctxIcon, fiveIcon, inputIcon, outputIcon, readIcon, resetIcon, shortIcon, stepsIcon, turnsIcon, weekIcon } from './icons'
@@ -51,6 +51,9 @@ const TOKEN_W = 4
 // New input (tokens outside the cache) is normally 1-3 per request, up to a few dozen a turn; it shows only from
 // this many in a turn (the user's choice: 50 is already odd behaviour). Raise it if it turns up too often.
 const FRESH_SHOWN_FROM = 50
+
+// `≈` is drawn wider than a cell on the desktop: without spare cells the figure was cut to `≈...` (0.55.0)
+const NEXT_SPARE = 2
 
 // Margin against a band that is narrower than it reports
 const MARGIN = 2
@@ -112,7 +115,7 @@ export function bandInfo(v: BandInput, svg = false) {
   // What the next request takes: a share of the 5-hour limit, dollars off a subscription
   const step = c?.tokens !== undefined ? stepCost(v.model, c.tokens, v.cache?.ttl) : null
   const nextCost = step ? (isWarm(cacheMs, v.model, tk?.model) ? step.warm : step.cold) : null
-  const nextText = nextCost === null ? null : f ? `≈${fmtShare(nextCost.five)}` : `≈${fmtUsd(nextCost.usd)}`
+  const nextText = nextCost === null ? null : f ? aboutShare(nextCost.five) : aboutUsd(nextCost.usd)
   // The last turn's numbers describe a cache that has cooled: they show a dash until the next turn
   const lt = tk && !(cacheMs !== null && cacheMs <= 0) ? tk : null
   const dots = v.others.filter(o => CACHE_TTL_MS - (t - o.at) > 0)
@@ -130,7 +133,7 @@ export function bandInfo(v: BandInput, svg = false) {
   const mid: Item[] = [
     // The price stands right beside the context it belongs to, so the context gives up its trailing blank
     nextText && ctxItem.trail ? { ...ctxItem, trail: 0, text: ctxItem.text.slice(0, -ctxItem.trail) } : ctxItem,
-    ...(nextText ? [{ key: 'next', text: nextText, dim: true }] : []),
+    ...(nextText ? [{ key: 'next', text: `${nextText}${NB.repeat(NEXT_SPARE)}`, value: nextText, dim: true }] : []),
     withIcon('turns', slot('≡', chatCounts(v.turns, v.images)), turnsIcon(), chatCounts(v.turns, v.images) ?? undefined, 'Turns and images', svg),
     withIcon('cache', slot('△', cacheMs === null ? null : cacheText(cacheMs)), cacheIcon(cacheMs, cacheMs !== null && cacheMs > 0 ? (cacheMs < 5 * 60_000 ? PALE_RED : cacheMs < 15 * 60_000 ? PALE_YELLOW : undefined) : undefined), undefined, 'Time until the cache cools', svg),
     ...(v.agents > 0 ? [withIcon('agents', slot('◈', String(v.agents)), agentsIcon(v.agents), String(v.agents), 'Running subagents', svg)] : []),
@@ -208,6 +211,11 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
     isSep(it) || it.pad ? <Box key={it.key} width={[...it.text].length} height={1} />
     : it.key === 'short' ? (vector(it) ? pressable(it, act.toggleShort) :<Button key="short" plain label={it.text} onPress={act.toggleShort} />)
     : it.key === 'five' ? (vector(it) ? pressableValue(it, act.refresh) : overValue(it, act.refresh))
+    : it.key === 'next' ? (
+      <Box key="next" width={[...it.text].length} height={1} flexShrink={0}>
+        <Text color={DIM_TEXT}>{it.value}</Text>
+      </Box>
+    )
     : it.key === 'ctx' ? (vector(it) ? pressableValue(it, act.openPane) : overValue(it, act.openPane))
     : it.link && vector(it) ? pressable({ ...it, key: `go${it.key}` }, () => act.open(it.link as string))
     : it.link
