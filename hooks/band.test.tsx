@@ -120,3 +120,12 @@ test('the pane draws on the desktop and the terminal, folded and open, and its b
     }
   }
 })
+
+test('the band keeps no focus ring after a press, a pane keeps its own', async ($, on) => {
+  engine(on)
+  on('ui.focus', { plugin: '*' }, () => ({}))
+  const band = await $.ui.focus({ component: 'AbovePrompt', requestId: 'band', plugin: 'tview', element: 'ctx', origin: { kind: 'person' } })
+  expect(band.deny).toBeDefined()
+  const pane = await $.ui.focus({ component: 'Pane', requestId: 'tview', plugin: 'tview', element: 'help', origin: { kind: 'person' } })
+  expect(pane.deny).toBeUndefined()
+})

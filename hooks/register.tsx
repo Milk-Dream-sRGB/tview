@@ -551,6 +551,13 @@ export const register: Register = on => {
     })
   })
 
+  // The band is pressed with the pointer and has no hotkeys. After a press the app kept the focus ring on the
+  // pressed icon, a dark circle that stayed (the user's screenshot, 0.59.0), so the band takes no ring: the press
+  // still runs, only the ring does not move onto the band's buttons (0.59.1). Panes keep theirs.
+  on('ui.focus', async (_$, e, next) => (e.component === 'AbovePrompt' && e.element !== undefined ? { deny: 'the band keeps no focus ring' } : next(e)))
+    // If the hook itself fails, the ring moves as it would
+    .catch((_$, e, next) => next(e))
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     // A survey in the slot no longer hides the band (0.54.9): the user reads the limits before answering
     const { Box } = $.ui.resolve(e)

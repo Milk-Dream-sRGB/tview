@@ -187,9 +187,9 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
       {Svg && it.svg ? icon({ ...it, key: `${key}c` }) : <Text color={it.dim ? DIM_TEXT : it.color}>{it.text}</Text>}
     </Button>
   )
-  // The context: only its icon is the Button, the number stands after it as plain text (0.59.0). The card around
-  // the gauge and the number looked bad (the user's screenshot): the app's block and focus ring took in the wide
-  // number and the price beside it. The icon alone gets the same small block as `short`.
+  // The 5-hour limit and the context: only the icon is the Button, the number stands after it as plain text
+  // (0.59.0 the context, 0.59.1 the 5-hour limit too). The card around icon and number looked bad (the user's
+  // screenshots): the app's block took in the number. The icon alone gets the same small block as `short`.
   const pressIcon = (it: Item, key: string, onPress: () => void) =>
     Svg && it.svg ? (
       <Box key={it.key} columnGap={0}>
@@ -204,7 +204,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   const node = (it: Item) =>
     isSep(it) || it.pad ? <Box key={it.key} width={[...it.text].length} height={1} />
     : it.key === 'short' ? press(it, 'short', act.toggleShort)
-    : it.key === 'five' ? press(it, 'five', act.refresh)
+    : it.key === 'five' ? pressIcon(it, 'five', act.refresh)
     : it.key === 'ctx' ? pressIcon(it, 'ctx', act.openPane)
     : it.link ? press(it, `go${it.key}`, () => act.open(it.link as string))
     : it.key === 'next' ? (
