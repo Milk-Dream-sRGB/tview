@@ -106,3 +106,18 @@ test('seasonLayers: the band box is three rows tall and carries the drift only i
   expect(seasonLayers('winter', 100).drift).toBeNull()
   expect(seasonLayers('spring', 100, 0.4).drift).toBeNull()
 })
+
+test('drift: the heap goes to nothing at both ends, on the floor of the panel, so it ends without a cut', () => {
+  const d = drift('winter', 800, 0.8)!
+  const floor = d.height - DRIFT_PAD
+  const ys = (svg: string) => [...svg.matchAll(/L(\d+) ([\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])] as const)
+  const pts = ys(d.svg.split('<path')[2]!)
+  const first = pts.find(p => p[0] === 0)!
+  const last = pts.find(p => p[0] === 800)!
+  expect(Math.abs(first[1] - floor)).toBeLessThan(0.11)
+  expect(Math.abs(last[1] - floor)).toBeLessThan(0.11)
+  // in the middle it stands tall, and nothing rises above the image's top
+  const mid = pts.find(p => p[0] >= 396)!
+  expect(floor - mid[1]).toBeGreaterThan(0.4 * floor)
+  expect(Math.min(...pts.map(p => p[1]))).toBeGreaterThanOrEqual(0)
+})

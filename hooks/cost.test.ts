@@ -131,3 +131,11 @@ test('pane: with the snow every card and the language row are positioned, so the
   // no snow, nothing is positioned: the pane draws as before
   for (const k of kidsOf(renderPane(withSvg, PANE_IN, paneActs))) expect(k.props.position).toBeUndefined()
 })
+
+test('pane: the snow is clipped to the body (columns by rows), so it cannot make the app scroll on its own', () => {
+  const withSvg = { ...(fakeUi as object), Svg: (props: Record<string, unknown>) => ({ type: 'Svg', props }) } as never
+  const box = all(renderPane(withSvg, { ...PANE_IN, snow: 'winter', columns: 70, rows: 31 }, paneActs)).find(n => n.props.key === 'season')
+  expect(box?.props.overflow).toBe('hidden')
+  expect(box?.props.width).toBe(70)
+  expect(box?.props.height).toBe(31)
+})

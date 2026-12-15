@@ -153,17 +153,26 @@ export function drift(season: Season, w: number, fill: number | null) {
   const vis = DRIFT_MIN + Math.sqrt(Math.min(1, fill)) * (DRIFT_MAX - DRIFT_MIN)
   const h = Math.round((vis + DRIFT_PAD) * 10) / 10
   const r = rng(4242)
-  // A heap's top line: smooth hummocks every ~50 px, a back layer a little higher and fainter
-  const line = (lift: number) => {
-    const step = 50
-    const y = () => lift + r() * Math.min(vis * 0.35, 4)
-    let d = `M0 ${f1(y())}`
-    let x = step
-    d += ` Q${step / 2} ${f1(y())} ${step} ${f1(y())}`
-    for (x = step * 2; x <= w + step; x += step) d += ` T${x} ${f1(y())}`
-    return `${d}V${f1(h)}H0Z`
+  const [a, b, c, d] = [r() * 6.28, r() * 6.28, r() * 6.28, r() * 6.28]
+  // Where the panel's floor is in the image: the heap stands on it and goes to nothing toward both ends, so the
+  // drift does not end in a hard cut at the panel's corners (the user's screenshot of 0.63.0)
+  const floor = h - DRIFT_PAD
+  const edge = Math.min(120, w * 0.22)
+  const taper = (x: number, reach: number) => {
+    const t = Math.max(0, Math.min(1, Math.min(x, w - x) / reach))
+    return t * t * (3 - 2 * t)
   }
-  const body = `<path d="${line(0)}" opacity=".28"/><path d="${line(Math.min(vis * 0.3, 3))}" opacity=".5"/>`
+  // smooth hummocks: two slow sines, seeded
+  const hump = (x: number, p: number, q: number) => 0.72 + 0.28 * (0.5 + 0.3 * Math.sin(x / 41 + p) + 0.2 * Math.sin(x / 97 + q))
+  const layer = (height: (x: number) => number) => {
+    let top = ''
+    for (let x = 0; x <= w; x += 6) top += `L${x} ${f1(floor - height(x))}`
+    top += `L${w} ${f1(floor - height(w))}`
+    return `M0 ${f1(h)}${top}L${w} ${f1(h)}Z`
+  }
+  const back = (x: number) => vis * taper(x, edge * 1.15) * hump(x, a, b)
+  const front = (x: number) => vis * 0.8 * taper(x, edge) * hump(x, c, d)
+  const body = `<path d="${layer(back)}" opacity=".28"/><path d="${layer(front)}" opacity=".5"/>`
   return { svg: wrap(season, w, h, body), width: w, height: h }
 }
 

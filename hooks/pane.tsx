@@ -299,9 +299,12 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
   // about 8 px wide and 20 px tall); a longer body than that shows no more of it.
   const snowLayer = (season: Season) => {
     if (!Svg) return null
-    const f = seasonField(season, v.columns * 8, Math.max(400, Math.min(1400, v.rows * 20)))
+    const f = seasonField(season, v.columns * 8, Math.max(200, Math.min(1400, v.rows * 20)))
+    // Clipped to the body (columns by rows, the engine's own cells): the frame is taller than that when the
+    // cells are not 20 px, and what overflowed made the app's own scrollbar appear, which fought the engine's
+    // scroll (it moved a little and flew back to the top, the user, 0.63.1)
     return (
-      <Box key="season" position="absolute" top={0} left={0}>
+      <Box key="season" position="absolute" top={0} left={0} width={v.columns} height={v.rows} overflow="hidden">
         <Svg source={f.svg} alt="" width={f.width} height={f.height} isInteractive />
       </Box>
     )
