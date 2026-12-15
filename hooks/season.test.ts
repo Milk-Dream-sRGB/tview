@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { SEASONS, activeSeason, parseSeasonMode, seasonLayers, seasonOf } from './season'
+import { SEASONS, activeSeason, parseSeasonMode, seasonField, seasonLayers, seasonOf } from './season'
 
 test('seasonOf: the calendar seasons by whole months, December to February is winter', () => {
   const at = (m: number, d = 15) => seasonOf(new Date(2026, m, d))
@@ -40,7 +40,7 @@ test('seasonLayers: every season makes well-formed images (winter only the snow 
       expect(svg).not.toContain('NaN')
       expect(svg.length < 20_000).toBe(true)
     }
-    expect(l.fieldWidth).toBe(Math.round(100 * 6.2))
+    expect(l.fieldWidth).toBe(Math.round(100 * 8))
   }
 })
 
@@ -59,7 +59,24 @@ test('seasonLayers: the drawing is the same at every redraw; winter is snow only
 test('seasonLayers: a narrow band still gets a few particles, a wide winter band is snowy but capped, the others stay sparse', () => {
   const count = (svg: string) => (svg.match(/<animateTransform/g) ?? []).length
   expect(count(seasonLayers('winter', 20).field)).toBeGreaterThanOrEqual(2)
-  expect(count(seasonLayers('winter', 620).field)).toBeGreaterThan(25)
-  expect(count(seasonLayers('winter', 2000).field)).toBeLessThanOrEqual(48)
+  expect(count(seasonLayers('winter', 100).field)).toBeGreaterThan(20)
+  expect(count(seasonLayers('winter', 2000).field)).toBeLessThanOrEqual(30)
   expect(count(seasonLayers('spring', 400).field)).toBeLessThanOrEqual(14)
+})
+
+test('seasonField: the side pane gets snow over its whole area, sparser than the band, spread out and slow', () => {
+  const f = seasonField('winter', 560, 900)
+  const n = (f.svg.match(/<animateTransform/g) ?? []).length
+  expect(f.width).toBe(560)
+  expect(f.height).toBe(900)
+  expect(n).toBeGreaterThan(50)
+  expect(n).toBeLessThanOrEqual(90)
+  // no more than twice the even share of flakes in any tenth of the width: nothing clumps
+  const xs = [...f.svg.matchAll(/transform="translate\(([\d.]+) 0\)"/g)].map(m => Number(m[1]))
+  const slice = new Array<number>(10).fill(0)
+  for (const x of xs) slice[Math.min(9, Math.floor((x / 560) * 10))]!++
+  expect(Math.max(...slice)).toBeLessThanOrEqual(Math.ceil(n / 10) * 2)
+  // slow: a fall over the pane takes minutes, not seconds
+  const durs = [...f.svg.matchAll(/dur="(\d+)s"/g)].map(m => Number(m[1]))
+  expect(Math.min(...durs)).toBeGreaterThan(200)
 })

@@ -9,8 +9,8 @@ import { BAR_H, cacheBar, contextBar, limitBar } from './bars'
 import { aboutShare, fmtShare, fmtUsd, priceOf, stepCost } from './cost'
 import { fmt } from './layout'
 import type { Lang, ShortMode } from './shared'
-import { SEASON_MODES } from './season'
-import type { SeasonMode } from './season'
+import { SEASON_MODES, seasonField } from './season'
+import type { Season, SeasonMode } from './season'
 import { PALE_ORANGE } from './shared'
 
 type PaneAgent = { id: string; description: string; type: string; status: string; model?: string; tokens: number; usd?: number }
@@ -39,6 +39,9 @@ type PaneInput = {
   helpOpen: boolean
   // The pane's language
   lang: Lang
+  // The season drawn behind the pane (null: none) and the rows of its body, for the size of that drawing
+  snow: Season | null
+  rows: number
   // The season setting (auto, off or a named season)
   season: SeasonMode
   // Where the surface seated the pane, and its width in cells
@@ -178,7 +181,7 @@ const EN: Words = {
   short: 'Short answers',
   seasons: 'Seasons',
   seasonLabels: { auto: 'By calendar', off: 'Off', winter: 'Winter', spring: 'Spring', summer: 'Summer', autumn: 'Autumn' },
-  seasonNote: 'A barely visible drawing under the row: snow in winter (December to February), one small sign in spring, summer and autumn. "By calendar" takes the season from the date; the other buttons preview a season.',
+  seasonNote: 'A barely visible drawing under the row: snow in winter (December to February, in the band and behind this pane), one small sign in spring, summer and autumn. "By calendar" takes the season from the date; the other buttons preview a season.',
   shortLabels: { off: 'Off', once: 'One answer', always: 'Always' },
   shortNote: {
     off: 'Answers of the usual length.',
@@ -286,12 +289,26 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
     </Box>
   )
 
+  // The season's drawing behind the cards (0.62.0), first among the siblings so everything paints over it; a
+  // frame that plays the fall (`isInteractive`), as in the band. Sized by the pane's columns and rows (a cell is
+  // about 8 px wide and 20 px tall); a longer body than that shows no more of it.
+  const snowLayer = (season: Season) => {
+    if (!Svg) return null
+    const f = seasonField(season, v.columns * 8, Math.max(400, Math.min(1400, v.rows * 20)))
+    return (
+      <Box key="season" position="absolute" top={0} left={0}>
+        <Svg source={f.svg} alt="" width={f.width} height={f.height} isInteractive />
+      </Box>
+    )
+  }
+
   const active = v.agents.filter(a => ACTIVE.has(a.status))
   const shown = [...active, ...v.agents.filter(a => !ACTIVE.has(a.status))]
   const most = Math.max(1, ...v.agents.map(a => a.tokens))
 
   return (
     <Box flexDirection="column" rowGap={1}>
+      {Svg && v.snow ? snowLayer(v.snow) : null}
       <Box key="lang" justifyContent="flex-end" columnGap={1}>
         {LANGS.map(l => (
           <Button key={`lang-${l}`} variant={v.lang === l ? 'primary' : 'secondary'} label={l.toUpperCase()} onPress={() => act.setLang(l)} />

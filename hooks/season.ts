@@ -19,9 +19,9 @@ export function seasonOf(d: Date): Season {
 // What is shown now: `auto` follows the calendar, a named season is a preview, `off` draws nothing
 export const activeSeason = (mode: SeasonMode, d: Date): Season | null => (mode === 'off' ? null : mode === 'auto' ? seasonOf(d) : mode)
 
-// One row of the band is about this tall and a cell about this wide (measured on Windows, 0.54.11)
+// One row of the band is about this tall; a cell is about 8 px wide (the first draft used 6.2, and the snow covered only the left two thirds of the band: the user, 2026-12-16)
 export const ROW_PX = 18
-export const CELL_PX = 6.2
+export const CELL_PX = 8
 // The corner signs take this much; the field (fringe and particles) spans the whole band
 export const CORNER_PX = 34
 
@@ -55,41 +55,47 @@ const petal = '<ellipse rx="1.9" ry="1" />'
 const leaf = '<path d="M0 -2.6C2.2 -1 2.2 1.6 0 2.6C-2.2 1.6 -2.2 -1 0 -2.6Z"/>'
 const glint = '<path d="M0 -2.4L.55 -.55L2.4 0L.55 .55L0 2.4L-.55 .55L-2.4 0L-.55 -.55Z"/>'
 
-type Kind = { shape: (r: () => number) => string; fall: boolean; opacity: [number, number]; per: number; max: number; dur: [number, number] }
+// One particle per `area` px² (at most `max`), falling `speed` px a second. A larger field (the side pane) is
+// sparser still: its area is divided by `sparse`, and it may hold three times as many.
+type Kind = { shape: (r: () => number) => string; fall: boolean; opacity: [number, number]; area: number; max: number; speed: [number, number] }
 const KIND: Record<Season, Kind> = {
-  winter: { shape: r => (r() < 0.25 ? flake(2.3 + r()) : dot(0.9 + r() * 0.9)), fall: true, opacity: [0.3, 0.6], per: 14, max: 48, dur: [6, 12] },
-  spring: { shape: () => petal, fall: true, opacity: [0.35, 0.55], per: 150, max: 14, dur: [9, 17] },
-  summer: { shape: () => glint, fall: false, opacity: [0.3, 0.6], per: 190, max: 14, dur: [9, 17] },
-  autumn: { shape: () => leaf, fall: true, opacity: [0.35, 0.6], per: 170, max: 14, dur: [9, 17] },
+  winter: { shape: r => (r() < 0.25 ? flake(2.3 + r()) : dot(0.9 + r() * 0.9)), fall: true, opacity: [0.3, 0.6], area: 540, max: 30, speed: [2, 3] },
+  spring: { shape: () => petal, fall: true, opacity: [0.35, 0.55], area: 2700, max: 14, speed: [2, 3] },
+  summer: { shape: () => glint, fall: false, opacity: [0.3, 0.6], area: 3400, max: 14, speed: [2, 3] },
+  autumn: { shape: () => leaf, fall: true, opacity: [0.35, 0.6], area: 3100, max: 14, speed: [2, 3] },
 }
+const PANE_SPARSE = 12
 
-// The field under the whole row: the particles
-function field(season: Season, cells: number) {
-  const w = Math.round(cells * CELL_PX)
-  const h = ROW_PX
+// The particles over a w by h field. They are spread evenly (one in each slice of the width, their phases a
+// golden step apart), so they do not clump: the user found the first draft too dense in places.
+function field(season: Season, w: number, h: number, sparse = 1) {
   const r = rng(season.length * 7919 + 17)
   const k = KIND[season]
   let body = ''
-  const n = Math.max(2, Math.min(k.max, Math.floor(w / k.per)))
+  const n = Math.max(2, Math.min(k.max * (sparse > 1 ? 3 : 1), Math.round((w * h) / (k.area * sparse))))
   for (let i = 0; i < n; i++) {
-    const x = 6 + r() * (w - 12)
+    const x = 6 + ((i + 0.15 + r() * 0.7) / n) * (w - 12)
     const y = r() * h
     const op = k.opacity[0] + r() * (k.opacity[1] - k.opacity[0])
     const shape = k.shape(r)
     const rot = Math.floor(r() * 360)
+    const phase = (i * 0.618 + r() * 0.2) % 1
     if (k.fall) {
-      const dur = k.dur[0] + Math.floor(r() * (k.dur[1] - k.dur[0] + 1))
+      const speed = k.speed[0] + r() * (k.speed[1] - k.speed[0])
+      const dur = Math.max(6, Math.round((h + 8) / speed))
       const drift = (r() - 0.5) * 14
-      const off = -Math.floor(r() * dur)
-      body += `<g opacity="${f1(op)}" transform="translate(${f1(x)} 0)"><g transform="rotate(${rot})">${shape}</g><animateTransform attributeName="transform" type="translate" additive="sum" dur="${dur}s" begin="${off}s" repeatCount="indefinite" values="0 -4;${f1(drift)} ${h + 4}" /></g>`
+      body += `<g opacity="${f1(op)}" transform="translate(${f1(x)} 0)"><g transform="rotate(${rot})">${shape}</g><animateTransform attributeName="transform" type="translate" additive="sum" dur="${dur}s" begin="-${Math.floor(phase * dur)}s" repeatCount="indefinite" values="0 -4;${f1(drift)} ${h + 4}" /></g>`
     } else {
       // Summer: a glint that comes and goes where it stands
       const dur = 4 + Math.floor(r() * 4)
-      body += `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(0.7 + r() * 0.5)})"><g opacity="${f1(op)}">${shape}<animate attributeName="opacity" values="${f1(op * 0.3)};${f1(op)};${f1(op * 0.3)}" dur="${dur}s" begin="-${Math.floor(r() * dur)}s" repeatCount="indefinite"/></g></g>`
+      body += `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(0.7 + r() * 0.5)})"><g opacity="${f1(op)}">${shape}<animate attributeName="opacity" values="${f1(op * 0.3)};${f1(op)};${f1(op * 0.3)}" dur="${dur}s" begin="-${Math.floor(phase * dur)}s" repeatCount="indefinite"/></g></g>`
     }
   }
   return { svg: wrap(season, w, h, body), width: w, height: h }
 }
+
+// The same drawing over a whole side pane (w by h px), sparser
+export const seasonField = (season: Season, w: number, h: number) => field(season, Math.round(w), Math.round(h), PANE_SPARSE)
 
 // ---- signs at the corners (drawn for the left end; the right end gets the mirrored copy); winter has none ----
 
@@ -128,6 +134,6 @@ const corner = (season: Season, mirrored: boolean) => {
 
 // The three layers of a season for a band `cells` wide
 export function seasonLayers(season: Season, cells: number) {
-  const f = field(season, cells)
+  const f = field(season, Math.round(cells * CELL_PX), ROW_PX)
   return { field: f.svg, fieldWidth: f.width, left: corner(season, false), right: corner(season, true), cornerWidth: CORNER_PX, height: ROW_PX }
 }

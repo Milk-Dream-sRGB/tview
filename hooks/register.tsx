@@ -586,6 +586,8 @@ export const register: Register = on => {
       helpOpen: await read($, paneHelp),
       lang: await read($, paneLang),
       season: await read($, seasonMode),
+      snow: activeSeason(await read($, seasonMode), new Date((await read($, now)) || Date.now())),
+      rows: e.props.scroll?.bodyRows ?? 40,
       placement: e.props.placement,
       columns: e.props.bodyColumns,
       agents: list.map(a => ({ id: a.id, description: a.description, type: a.type, status: a.status, model: a.model, tokens: a.tokenCount, usd: a.cost?.usd })),

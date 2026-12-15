@@ -51,7 +51,7 @@ test('bars: used, then what the request adds; the cache goes out segment by segm
 
 const PANE_IN = {
   model: 'claude-sonnet-5-5', tokens: 320_000, resend: 300_000, miss: ['model_changed'], spent: 4.2, ttl: '1h' as const, warmMinutes: 42, ctxPercent: 30,
-  five: 4, week: 56, fiveResetMs: 130 * 60_000, weekResetMs: (3 * 24 + 4) * 3_600_000, short: 'off' as const, helpOpen: false, lang: 'ru' as const, season: 'auto' as const, placement: 'dock', columns: 80,
+  five: 4, week: 56, fiveResetMs: 130 * 60_000, weekResetMs: (3 * 24 + 4) * 3_600_000, short: 'off' as const, helpOpen: false, lang: 'ru' as const, season: 'auto' as const, snow: null, rows: 40, placement: 'dock', columns: 80,
   agents: [
     { id: 'a1', description: 'Поиск', type: 'Explore', status: 'running', model: 'claude-haiku-5-5', tokens: 42_000, usd: 0.012 },
     { id: 'a0', description: 'Старый', type: 'Explore', status: 'completed', tokens: 1_000 },
@@ -109,4 +109,14 @@ test('pane: in English every word is English, the same cards in the same order',
 test('pane: a reset reads in days, hours or minutes', () => {
   expect([untilText(7 * 60_000, 'en'), untilText(26 * 3_600_000, 'en')]).toEqual(['in 7 min', 'in 1 d 2 h'])
   expect([untilText(7 * 60_000), untilText(60 * 60_000), untilText(26 * 3_600_000)]).toEqual(['через 7 мин', 'через 1 ч', 'через 1 дн 2 ч'])
+})
+
+test('pane: in a season the snow lies behind the cards, first, in a frame that plays; the widget and the terminal draw none', () => {
+  const withSvg = { ...(fakeUi as object), Svg: (props: Record<string, unknown>) => ({ type: 'Svg', props }) } as never
+  const images = (tree: unknown) => all(tree).filter(n => n.type === 'Svg' && n.props.alt === '')
+  expect(images(renderPane(withSvg, { ...PANE_IN, snow: 'winter' }, paneActs)).length).toBe(1)
+  expect(images(renderPane(withSvg, { ...PANE_IN, snow: 'winter' }, paneActs))[0]?.props.isInteractive).toBe(true)
+  expect(images(renderPane(withSvg, PANE_IN, paneActs)).length).toBe(0)
+  expect(images(renderPane(withSvg, { ...PANE_IN, snow: 'winter', placement: 'widget' }, paneActs)).length).toBe(0)
+  expect(all(renderPane(fakeUi, { ...PANE_IN, snow: 'winter' }, paneActs)).some(n => n.props.key === 'season')).toBe(false)
 })
