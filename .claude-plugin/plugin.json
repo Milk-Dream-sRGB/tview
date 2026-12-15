@@ -1,6 +1,6 @@
 {
   "name": "tview",
-  "version": "0.63.3",
+  "version": "0.63.4",
   "description": "A band above the prompt: context tokens and the 5-hour and weekly limits. The asterisk is the cache timer. The ≈ figure is what the next request takes. Press the context icon for the side pane, the 5-hour limit to refresh the data, the parallel lines to make the next answer, or every answer, as short as possible.",
   "types": "./types/index.d.ts",
   "author": {

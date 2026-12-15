@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { DRIFT_MAX, DRIFT_PAD, DRIFT_MIN, SEASONS, activeSeason, drift, driftFill, parseSeasonMode, seasonField, seasonLayers, seasonOf } from './season'
+import { DRIFT_MAX, DRIFT_PAD, DRIFT_MIN, SEASONS, activeSeason, drift, driftFill, parseSeasonMode, seasonLayers, seasonOf } from './season'
 
 test('seasonOf: the calendar seasons by whole months, December to February is winter', () => {
   const at = (m: number, d = 15) => seasonOf(new Date(2026, m, d))
@@ -62,23 +62,6 @@ test('seasonLayers: a narrow band still gets a few particles, a wide winter band
   expect(count(seasonLayers('winter', 100).field)).toBeGreaterThan(20)
   expect(count(seasonLayers('winter', 2000).field)).toBeLessThanOrEqual(90)
   expect(count(seasonLayers('spring', 400).field)).toBeLessThanOrEqual(25)
-})
-
-test('seasonField: the side pane gets snow over its whole area, sparser than the band, spread out and slow', () => {
-  const f = seasonField('winter', 560, 900)
-  const n = (f.svg.match(/<animateTransform/g) ?? []).length
-  expect(f.width).toBe(560)
-  expect(f.height).toBe(900)
-  expect(n).toBeGreaterThan(50)
-  expect(n).toBeLessThanOrEqual(90)
-  // no more than twice the even share of flakes in any tenth of the width: nothing clumps
-  const xs = [...f.svg.matchAll(/transform="translate\(([\d.]+) 0\)"/g)].map(m => Number(m[1]))
-  const slice = new Array<number>(10).fill(0)
-  for (const x of xs) slice[Math.min(9, Math.floor((x / 560) * 10))]!++
-  expect(Math.max(...slice)).toBeLessThanOrEqual(Math.ceil(n / 10) * 2)
-  // slow: a fall over the pane takes minutes, not seconds
-  const durs = [...f.svg.matchAll(/dur="(\d+)s"/g)].map(m => Number(m[1]))
-  expect(Math.min(...durs)).toBeGreaterThan(200)
 })
 
 test('drift: only in winter and only with some context, growing with it (quickly at first), inside its limits', () => {

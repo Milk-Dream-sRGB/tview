@@ -55,8 +55,9 @@ const petal = '<ellipse rx="1.9" ry="1" />'
 const leaf = '<path d="M0 -2.6C2.2 -1 2.2 1.6 0 2.6C-2.2 1.6 -2.2 -1 0 -2.6Z"/>'
 const glint = '<path d="M0 -2.4L.55 -.55L2.4 0L.55 .55L0 2.4L-.55 .55L-2.4 0L-.55 -.55Z"/>'
 
-// One particle per `area` px² (at most `max`), falling `speed` px a second. A larger field (the side pane) is
-// sparser still: its area is divided by `sparse`, and it may hold three times as many.
+// One particle per `area` px² (at most `max`), falling `speed` px a second. The band's field is three rows tall,
+// so its area is divided by `sparse` (3): the count stays that of one row, spread over the whole height, and it may
+// hold that many times as many.
 type Kind = { shape: (r: () => number) => string; fall: boolean; opacity: [number, number]; area: number; max: number; speed: [number, number] }
 const KIND: Record<Season, Kind> = {
   winter: { shape: r => (r() < 0.25 ? flake(2.3 + r()) : dot(0.9 + r() * 0.9)), fall: true, opacity: [0.3, 0.6], area: 540, max: 30, speed: [2, 3] },
@@ -64,7 +65,6 @@ const KIND: Record<Season, Kind> = {
   summer: { shape: () => glint, fall: false, opacity: [0.3, 0.6], area: 3400, max: 14, speed: [2, 3] },
   autumn: { shape: () => leaf, fall: true, opacity: [0.35, 0.6], area: 3100, max: 14, speed: [2, 3] },
 }
-const PANE_SPARSE = 12
 
 // The particles over a w by h field. They are spread evenly (one in each slice of the width, their phases a
 // golden step apart), so they do not clump: the user found the first draft too dense in places.
@@ -94,8 +94,6 @@ function field(season: Season, w: number, h: number, sparse = 1) {
   return { svg: wrap(season, w, h, body), width: w, height: h }
 }
 
-// The same drawing over a whole side pane (w by h px), sparser
-export const seasonField = (season: Season, w: number, h: number) => field(season, Math.round(w), Math.round(h), PANE_SPARSE)
 
 // ---- signs at the corners (drawn for the left end; the right end gets the mirrored copy); winter has none ----
 

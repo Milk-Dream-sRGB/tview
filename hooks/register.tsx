@@ -47,8 +47,6 @@ const paneHelp = atom({ plugin: 'tview', key: 'paneHelp' } as const, false)
 const paneLang = atom({ plugin: 'tview', key: 'paneLang' } as const, 'ru')
 // The seasonal drawing under the band: `auto` (by the calendar), `off` or a named season; kept in the store as `season`
 const seasonMode = atom({ plugin: 'tview', key: 'seasonMode' } as const, 'auto')
-// Whether the snow lies behind the side pane too (a switch of its own: see pane.tsx), kept as `season:pane`
-const paneSnow = atom({ plugin: 'tview', key: 'paneSnow' } as const, false)
 const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
 const PANE = 'tview'
 // Requests of a running turn that began with the 5-hour limit used up, by agent and turn id
@@ -197,20 +195,12 @@ async function setLang($: EngineInterface, l: Lang) {
 // The season setting is shared by all chats through the store, like the language
 async function syncSeason($: EngineInterface) {
   const m = parseSeasonMode(await $.store.get('season')) ?? 'auto'
-  const pane = await $.store.get('season:pane')
   await update($, seasonMode, () => m)
-  await update($, paneSnow, () => pane === true)
 }
 
 async function setSeason($: EngineInterface, m: SeasonMode) {
   await update($, seasonMode, () => m)
   await $.store.set('season', m)
-}
-
-// The snow behind the side pane has a switch of its own (off by default), kept in the store as `season:pane`
-async function setPaneSnow($: EngineInterface, wanted: boolean) {
-  await update($, paneSnow, () => wanted)
-  await $.store.set('season:pane', wanted)
 }
 
 // The app knows when each chat last did something, which is also when its cache was last refreshed. The
@@ -376,11 +366,6 @@ async function statCommand($: EngineInterface, args: string) {
     )
   }
   if (word === 'season') {
-    if (arg === 'pane') {
-      if (arg2 === 'on' || arg2 === 'off') await setPaneSnow($, arg2 === 'on')
-      const shown = (await $.store.get('season:pane')) === true
-      return say(`Снег в боковой панели: ${shown ? 'включён' : 'выключен'}. Сменить: /tview season pane on | off`, `Snow behind the side pane: ${shown ? 'on' : 'off'}. Change: /tview season pane on | off`)
-    }
     if (arg !== undefined) {
       const m = parseSeasonMode(arg)
       if (m === null) return say('Сезон: /tview season auto | off | winter | spring | summer | autumn', 'Season: /tview season auto | off | winter | spring | summer | autumn')
@@ -601,9 +586,6 @@ export const register: Register = on => {
       helpOpen: await read($, paneHelp),
       lang: await read($, paneLang),
       season: await read($, seasonMode),
-      snow: (await read($, paneSnow)) ? activeSeason(await read($, seasonMode), new Date((await read($, now)) || Date.now())) : null,
-      paneSnow: await read($, paneSnow),
-      rows: e.props.scroll?.bodyRows ?? 40,
       placement: e.props.placement,
       columns: e.props.bodyColumns,
       agents: list.map(a => ({ id: a.id, description: a.description, type: a.type, status: a.status, model: a.model, tokens: a.tokenCount, usd: a.cost?.usd })),
@@ -615,7 +597,6 @@ export const register: Register = on => {
       toggleHelp: () => void update($, paneHelp, v => !v).catch(() => undefined),
       setLang: l => void setLang($, l).catch(() => undefined),
       setSeason: m => void setSeason($, m).catch(() => undefined),
-      setPaneSnow: wanted => void setPaneSnow($, wanted).catch(() => undefined),
     })
   })
 

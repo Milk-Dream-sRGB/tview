@@ -133,19 +133,17 @@ test('the band keeps no focus ring after a press, a pane keeps its own', async (
   expect(pane.deny).toBeUndefined()
 })
 
-// The user's report of 0.63.2: the language and season buttons of the pane did nothing. The engine's own
-// surfaces cannot show a frame lying over a button, but they do check the tree and run the presses.
-test('the pane: language, season and snow buttons press, with the pane snow off (the default) and on', async ($, on) => {
+// The user's report of 0.63.2: the language and season buttons of the pane did nothing (a snow frame lay over
+// them; the pane's snow is gone since 0.64.0). The engine's own surfaces check the tree and run the presses.
+test('the pane: the language and season buttons press', async ($, on) => {
   const kept = engine(on)
-  let version = 100
-  for (const snowOn of [false, true]) {
-    kept.set('paneSnow', { value: snowOn, version: version++ })
+  for (const surface of ['desktop', 'terminal'] as const) {
     const props = { title: 'tview', isFocused: false, bodyColumns: 70, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as const
-    const ui = await $.ui.mount({ plugin: 'tview', component: 'Pane', requestId: 'tview', props, surface: 'desktop' })
+    const ui = await $.ui.mount({ plugin: 'tview', component: 'Pane', requestId: 'tview', props, surface })
     const keys = (await ui.findAll({ type: 'Button' })).map(b => b.key)
-    for (const key of ['lang-ru', 'lang-en', 'season-auto', 'season-off', 'season-winter', 'season-spring', 'season-summer', 'season-autumn', 'panesnow-on', 'panesnow-off']) expect(keys).toContain(key)
-    // the snow box is there only when it is wanted
-    expect((await ui.find({ key: 'season' })) !== undefined).toBe(snowOn)
+    for (const key of ['lang-ru', 'lang-en', 'season-auto', 'season-off', 'season-winter', 'season-spring', 'season-summer', 'season-autumn']) expect(keys).toContain(key)
+    // nothing in the pane lies over the buttons: no snow frame, no absolute box
+    expect((await ui.find({ key: 'season' })) === undefined).toBe(true)
     await ui.press({ key: 'lang-en' })
     expect(kept.get('paneLang')?.value).toBe('en')
     await ui.press({ key: 'lang-ru' })
@@ -154,10 +152,6 @@ test('the pane: language, season and snow buttons press, with the pane snow off 
     expect(kept.get('seasonMode')?.value).toBe('spring')
     await ui.press({ key: 'season-auto' })
     expect(kept.get('seasonMode')?.value).toBe('auto')
-    await ui.press({ key: 'panesnow-on' })
-    expect(kept.get('paneSnow')?.value).toBe(true)
-    await ui.press({ key: 'panesnow-off' })
-    expect(kept.get('paneSnow')?.value).toBe(false)
     await ui.unmount()
   }
 })
