@@ -104,13 +104,16 @@ test('the pane draws on the desktop and the terminal, folded and open, and its b
     const props = { title: 'tview', isFocused: false, bodyColumns: 70, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as const
     const ui = await $.ui.mount({ plugin: 'tview', component: 'Pane', requestId: 'tview', props, surface })
     const keys = (await ui.findAll({ type: 'Button' })).map(b => b.key)
-    for (const key of ['help', 'refresh', 'short-off', 'short-once', 'short-always', 'agent-a1']) expect(keys).toContain(key)
+    for (const key of ['help', 'refresh', 'short-off', 'short-once', 'short-always', 'agent-a1', 'lang-ru', 'lang-en']) expect(keys).toContain(key)
     await ui.press({ key: 'help' })
     expect(kept.get('paneHelp')?.value).toBe(true)
     await ui.press({ key: 'short-always' })
     expect(kept.get('shortMode')?.value).toBe('always')
     await ui.press({ key: 'short-off' })
     await ui.press({ key: 'help' })
+    await ui.press({ key: 'lang-en' })
+    expect(kept.get('paneLang')?.value).toBe('en')
+    await ui.press({ key: 'lang-ru' })
     await ui.unmount()
     // the minimized pane on the desktop
     if (surface === 'desktop') {

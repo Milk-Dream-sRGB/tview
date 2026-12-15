@@ -41,6 +41,8 @@ const shortMode = atom({ plugin: 'tview', key: 'shortMode' } as const, 'off')
 const spent = atom({ plugin: 'tview', key: 'spent' } as const, null)
 // Whether the pane's "how it is counted" is open
 const paneHelp = atom({ plugin: 'tview', key: 'paneHelp' } as const, false)
+// The pane's language, kept in the store as `pane:lang` for every chat
+const paneLang = atom({ plugin: 'tview', key: 'paneLang' } as const, 'ru')
 const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
 const PANE = 'tview'
 // Requests of a running turn that began with the 5-hour limit used up, by agent and turn id
@@ -174,6 +176,17 @@ async function setShort($: EngineInterface, m: ShortMode) {
 }
 
 const pressShort = async ($: EngineInterface) => setShort($, nextShort(await read($, shortMode)))
+
+// The pane's language follows the store, so a switch in one chat reaches the others at their next minute tick
+async function syncLang($: EngineInterface) {
+  const l = await $.store.get('pane:lang')
+  await update($, paneLang, () => (l === 'en' ? 'en' : 'ru'))
+}
+
+async function setLang($: EngineInterface, l: Lang) {
+  await update($, paneLang, () => l)
+  await $.store.set('pane:lang', l)
+}
 
 // The app knows when each chat last did something, which is also when its cache was last refreshed. The
 // dots show up to two other chats, newest first, until the cache is cold (an hour).
@@ -368,6 +381,7 @@ export const register: Register = on => {
       tick(() => update($, now, () => Date.now()))
       tick(() => $.store.get('renew:day').then(d => update($, renewDay, () => (typeof d === 'number' ? d : null))))
       tick(() => syncShort($))
+      tick(() => syncLang($))
       tick(() => read($, agents).then(running => (running.length > 0 ? syncAgents($) : undefined)))
       // A refresh that failed (a fresh chat may not be ready for the app's calls yet) tries again at once
       // instead of waiting for the two-minute round
@@ -380,6 +394,7 @@ export const register: Register = on => {
       if (u.cost) await update($, spent, () => u.cost?.usd ?? null)
     }).catch(() => undefined)
     await syncShort($).catch(() => undefined)
+    await syncLang($).catch(() => undefined)
     const savedDay = await $.store.get('renew:day')
     await update($, renewDay, () => (typeof savedDay === 'number' ? savedDay : null))
     // No read of the whole chat: the prompts so far come from a cheap counter, the images start at 0 and grow as they are sent
@@ -539,6 +554,7 @@ export const register: Register = on => {
       weekResetMs: resetIn(wk),
       short: await read($, shortMode),
       helpOpen: await read($, paneHelp),
+      lang: await read($, paneLang),
       placement: e.props.placement,
       columns: e.props.bodyColumns,
       agents: list.map(a => ({ id: a.id, description: a.description, type: a.type, status: a.status, model: a.model, tokens: a.tokenCount, usd: a.cost?.usd })),
@@ -548,6 +564,7 @@ export const register: Register = on => {
       // Puts the agent's transcript in the main view, as the app's own tasks list does
       openAgent: id => void guarded($, 'open', () => $.ui.view({ agentId: id })),
       toggleHelp: () => void update($, paneHelp, v => !v).catch(() => undefined),
+      setLang: l => void setLang($, l).catch(() => undefined),
     })
   })
 

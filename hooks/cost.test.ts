@@ -51,7 +51,7 @@ test('bars: used, then what the request adds; the cache goes out segment by segm
 
 const PANE_IN = {
   model: 'claude-sonnet-5-5', tokens: 320_000, resend: 300_000, miss: ['model_changed'], spent: 4.2, ttl: '1h' as const, warmMinutes: 42, ctxPercent: 30,
-  five: 4, week: 56, fiveResetMs: 130 * 60_000, weekResetMs: (3 * 24 + 4) * 3_600_000, short: 'off' as const, helpOpen: false, placement: 'dock', columns: 80,
+  five: 4, week: 56, fiveResetMs: 130 * 60_000, weekResetMs: (3 * 24 + 4) * 3_600_000, short: 'off' as const, helpOpen: false, lang: 'ru' as const, placement: 'dock', columns: 80,
   agents: [
     { id: 'a1', description: 'Поиск', type: 'Explore', status: 'running', model: 'claude-haiku-5-5', tokens: 42_000, usd: 0.012 },
     { id: 'a0', description: 'Старый', type: 'Explore', status: 'completed', tokens: 1_000 },
@@ -63,6 +63,7 @@ const paneActs = {
   refresh: () => void paneCalls.push('refresh'),
   openAgent: (id: string) => void paneCalls.push(`agent ${id}`),
   toggleHelp: () => void paneCalls.push('help'),
+  setLang: (l: string) => void paneCalls.push(`lang ${l}`),
 }
 
 test('pane: cards for the chat, the next request as a table, the limits with their resets, short, the agents', () => {
@@ -81,8 +82,8 @@ test('pane: cards for the chat, the next request as a table, the limits with the
 test('pane: every button does its own thing', () => {
   const tree = renderPane(fakeUi, PANE_IN, paneActs)
   paneCalls.length = 0
-  for (const key of ['help', 'refresh', 'short-once', 'short-always', 'short-off', 'agent-a1']) (button(tree, key)?.props.onPress as () => void)()
-  expect(paneCalls).toEqual(['help', 'refresh', 'short once', 'short always', 'short off', 'agent a1'])
+  for (const key of ['help', 'refresh', 'short-once', 'short-always', 'short-off', 'agent-a1', 'lang-en', 'lang-ru']) (button(tree, key)?.props.onPress as () => void)()
+  expect(paneCalls).toEqual(['help', 'refresh', 'short once', 'short always', 'short off', 'agent a1', 'lang en', 'lang ru'])
   // the current mode is the primary button
   expect(button(renderPane(fakeUi, { ...PANE_IN, short: 'always' }, paneActs), 'short-always')?.props.variant).toBe('primary')
 })
@@ -93,6 +94,18 @@ test('pane: the minimized form reads at a glance and has no buttons', () => {
   expect(all(tree).some(n => n.type === 'Button')).toBe(false)
 })
 
+test('pane: in English every word is English, the same cards in the same order', () => {
+  const texts = shown(renderPane(fakeUi, { ...PANE_IN, lang: 'en', helpOpen: true }, paneActs)).join('\n')
+  for (const want of ['320k tokens', 'Cache warm, 42 min left', 'lives an hour', 'Last miss: the model changed', 'The whole chat at API prices',
+    'Next request', 'sending the chat again', 'if it cools', '5 hours 4%', 'resets in 2 h 10 min', 'Week 56%', 'resets in 3 d 4 h',
+    'Answers of the usual length.', 'Agents · 1', 'press one to open it', 'The price of the next request covers']) expect(texts).toContain(want)
+  // nothing Russian is left, model and agent names aside (the test agent is called in Russian)
+  expect(/[а-яё]/i.test(texts.replace(/Поиск|Старый/g, ''))).toBe(false)
+  expect(shown(renderPane(fakeUi, { ...PANE_IN, lang: 'en', placement: 'widget' }, paneActs))).toEqual(['5h 4% · request <0.1%', 'cache 42 min · week 56%'])
+  expect(button(renderPane(fakeUi, { ...PANE_IN, lang: 'en' }, paneActs), 'lang-en')?.props.variant).toBe('primary')
+})
+
 test('pane: a reset reads in days, hours or minutes', () => {
+  expect([untilText(7 * 60_000, 'en'), untilText(26 * 3_600_000, 'en')]).toEqual(['in 7 min', 'in 1 d 2 h'])
   expect([untilText(7 * 60_000), untilText(60 * 60_000), untilText(26 * 3_600_000)]).toEqual(['через 7 мин', 'через 1 ч', 'через 1 дн 2 ч'])
 })

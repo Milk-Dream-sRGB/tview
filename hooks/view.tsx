@@ -169,10 +169,17 @@ export function bandInfo(v: BandInput, svg = false) {
 export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act: BandActions) {
   const { width, left, middle, right, fits, sideL, sideR } = bandInfo(v, Svg !== undefined)
 
+  // The icon's own box, the icon in its centre (0.60.0): the app centres the block of a pressed Button on the box,
+  // and an icon left at the box's top left corner stood off that block (the user's screenshots of 0.59.1)
+  const iconBox = (it: Item) => (
+    <Box width={ICON} height={1} flexShrink={0} justifyContent="center" alignItems="center">
+      {Svg && it.svg ? <Svg source={it.svg} alt={it.alt ?? ''} width={16} height={16} /> : null}
+    </Box>
+  )
   // The icon in a box of its own; with a value the text follows in the same row
   const icon = (it: Item) => (
     <Box key={it.key} columnGap={0}>
-      <Box width={ICON} height={1} flexShrink={0}>{Svg && it.svg ? <Svg source={it.svg} alt={it.alt ?? ''} width={16} height={16} /> : null}</Box>
+      {iconBox(it)}
       {it.value ? <Text wrap="truncate" color={it.dim ? DIM_TEXT : it.color}>{it.value}</Text> : null}
       {it.trail ? <Box width={it.trail} height={1} flexShrink={0} /> : null}
     </Box>
@@ -194,7 +201,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
     Svg && it.svg ? (
       <Box key={it.key} columnGap={0}>
         <Button key={key} plain label={it.alt ?? it.key} onPress={onPress}>
-          <Box width={ICON} height={1} flexShrink={0}><Svg source={it.svg} alt={it.alt ?? ''} width={16} height={16} /></Box>
+          {iconBox(it)}
         </Button>
         {it.value ? <Text wrap="truncate" color={it.dim ? DIM_TEXT : it.color}>{it.value}</Text> : null}
         {it.trail ? <Box width={it.trail} height={1} flexShrink={0} /> : null}

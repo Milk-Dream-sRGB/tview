@@ -1,13 +1,14 @@
 // The side pane as a tree: the chat and its cache, what the next request costs, the limits, the short answers
 // switch and the agents of this chat. Pure: the hooks in register.tsx read the state and pass it in, with what
 // each press does. 0.59.0: cards, a price table, buttons, a compact form for the desktop's minimized pane.
+// 0.60.0: Russian and English, switched by two buttons at the top (all words in PANE_WORDS).
 
 import type { ClientElements, ElementConstructor, RenderChildren, SvgProps } from 'claude-code'
 
 import { BAR_H, cacheBar, contextBar, limitBar } from './bars'
 import { aboutShare, fmtShare, fmtUsd, priceOf, stepCost } from './cost'
 import { fmt } from './layout'
-import type { ShortMode } from './shared'
+import type { Lang, ShortMode } from './shared'
 import { PALE_ORANGE } from './shared'
 
 type PaneAgent = { id: string; description: string; type: string; status: string; model?: string; tokens: number; usd?: number }
@@ -34,58 +35,186 @@ type PaneInput = {
   short: ShortMode
   // Whether "how it is counted" is open
   helpOpen: boolean
+  // The pane's language
+  lang: Lang
   // Where the surface seated the pane, and its width in cells
   placement: string
   columns: number
   agents: PaneAgent[]
 }
-type PaneActions = { setShort: (m: ShortMode) => void; refresh: () => void; openAgent: (id: string) => void; toggleHelp: () => void }
+type PaneActions = { setShort: (m: ShortMode) => void; refresh: () => void; openAgent: (id: string) => void; toggleHelp: () => void; setLang: (l: Lang) => void }
 
 const MARK: Record<string, string> = { running: '●', pending: '○', waiting: '◐', idle: '○', completed: '✓', failed: '✕', killed: '✕' }
 const ACTIVE = new Set(['pending', 'running', 'waiting'])
 
-// The engine's causes of a cache miss (`PromptCacheMissCause`), as the pane says them; an unknown word stands as it is
-const MISS: Record<string, string> = {
-  system_prompt_changed: 'изменился системный промпт',
-  tools_changed: 'изменился набор инструментов',
-  model_changed: 'сменилась модель',
-  fast_mode_changed: 'переключён быстрый режим',
-  cache_scope_or_ttl_changed: 'изменился срок жизни кеша',
-  betas_changed: 'изменились настройки запроса',
-  effort_changed: 'изменилось усилие (effort)',
-  thinking_mode_changed: 'изменился режим размышлений',
-  thinking_display_changed: 'изменился показ размышлений',
-  auto_mode_changed: 'переключён auto mode',
-  overage_changed: 'изменился режим сверх лимита',
-  extra_body_changed: 'изменились параметры запроса',
-  defer_loading_changed: 'изменился список отложенных инструментов',
-  messages_rewritten: 'чат переписан (compact или очистка)',
-  ttl_expired_5m: 'кеш истёк (5 минут)',
-  ttl_expired_1h: 'кеш истёк (час)',
-  likely_server_side: 'похоже, на стороне сервера',
-  unknown: 'причина не ясна',
+// Every word of the pane, one object per language. The type keeps the two in step.
+type Words = {
+  sizeUnknown: string
+  tokens: (n: string) => string
+  warm: (min: number) => string
+  cold: string
+  lives: Record<'5m' | '1h', string>
+  lastMiss: (causes: string) => string
+  chatCost: string
+  next: string
+  resend: string
+  now: string
+  coldNow: string
+  ifCools: string
+  five: string
+  week: string
+  usd: string
+  how: string
+  help: string
+  limits: string
+  refresh: string
+  reset: (when: string) => string
+  until: (d: number, h: number, m: number) => string
+  short: string
+  shortLabels: Record<ShortMode, string>
+  shortNote: Record<ShortMode, string>
+  agents: string
+  openHint: string
+  none: string
+  ctxAlt: string
+  cacheAlt: string
+  agentAlt: string
+  widgetFive: (used: string, request: string | null) => string
+  widgetRest: (cache: number | null, week: string | null) => string
+  miss: Record<string, string>
 }
-export const missText = (causes: string[]) => [...new Set(causes.map(c => MISS[c] ?? c))].join(', ')
 
-// Time to a reset in words: "через 2 ч 10 мин", "через 3 дн 4 ч", "через 7 мин"
-export function untilText(ms: number) {
+const RU: Words = {
+  sizeUnknown: 'размер ещё не известен',
+  tokens: n => `${n} токенов`,
+  warm: min => `Кеш тёплый, ещё ${min} мин`,
+  cold: 'Кеш остыл',
+  lives: { '1h': 'живёт час', '5m': 'живёт 5 минут' },
+  lastMiss: c => `Последний промах: ${c}`,
+  chatCost: 'Весь чат по ценам API',
+  next: 'Следующий запрос',
+  resend: 'повторная отправка чата',
+  now: 'сейчас',
+  coldNow: 'кеш остыл',
+  ifCools: 'если остынет',
+  five: '5 часов',
+  week: 'Неделя',
+  usd: 'По ценам API',
+  how: 'Как это считается',
+  help: 'Цена следующего запроса считается только за повторную отправку того, что уже есть в чате. Пока кеш тёплый, чат читается из кеша и стоит мало; если кеш остыл (час без запросов) или сменилась модель, весь чат записывается заново. Ответ модели, новый текст и следующие запросы хода добавятся сверху. Доли лимитов подогнаны под тариф Pro и могут ошибаться раза в полтора; доллары по ценам API, на подписке их не списывают.',
+  limits: 'Лимиты',
+  refresh: 'Обновить',
+  reset: when => `сброс ${when}`,
+  until: (d, h, m) => (d > 0 ? `через ${d} дн${h > 0 ? ` ${h} ч` : ''}` : h > 0 ? `через ${h} ч${m > 0 ? ` ${m} мин` : ''}` : `через ${m} мин`),
+  short: 'Короткие ответы',
+  shortLabels: { off: 'Выкл', once: 'Один ответ', always: 'Всегда' },
+  shortNote: {
+    off: 'Ответы обычной длины.',
+    once: 'Следующий ответ будет коротким, потом выключится само.',
+    always: 'Все ответы во всех чатах короткие, пока не выключите.',
+  },
+  agents: 'Агенты',
+  openHint: 'нажмите, чтобы открыть',
+  none: 'В этом чате их сейчас нет.',
+  ctxAlt: 'Контекст',
+  cacheAlt: 'Кеш',
+  agentAlt: 'Токены агента',
+  widgetFive: (used, request) => `5 ч ${used}${request ? ` · запрос ${request}` : ''}`,
+  widgetRest: (cache, week) => `${cache === null ? 'кеш остыл' : `кеш ${cache} мин`}${week === null ? '' : ` · неделя ${week}`}`,
+  miss: {
+    system_prompt_changed: 'изменился системный промпт',
+    tools_changed: 'изменился набор инструментов',
+    model_changed: 'сменилась модель',
+    fast_mode_changed: 'переключён быстрый режим',
+    cache_scope_or_ttl_changed: 'изменился срок жизни кеша',
+    betas_changed: 'изменились настройки запроса',
+    effort_changed: 'изменилось усилие (effort)',
+    thinking_mode_changed: 'изменился режим размышлений',
+    thinking_display_changed: 'изменился показ размышлений',
+    auto_mode_changed: 'переключён auto mode',
+    overage_changed: 'изменился режим сверх лимита',
+    extra_body_changed: 'изменились параметры запроса',
+    defer_loading_changed: 'изменился список отложенных инструментов',
+    messages_rewritten: 'чат переписан (compact или очистка)',
+    ttl_expired_5m: 'кеш истёк (5 минут)',
+    ttl_expired_1h: 'кеш истёк (час)',
+    likely_server_side: 'похоже, на стороне сервера',
+    unknown: 'причина не ясна',
+  },
+}
+
+const EN: Words = {
+  sizeUnknown: 'size not known yet',
+  tokens: n => `${n} tokens`,
+  warm: min => `Cache warm, ${min} min left`,
+  cold: 'Cache cold',
+  lives: { '1h': 'lives an hour', '5m': 'lives 5 minutes' },
+  lastMiss: c => `Last miss: ${c}`,
+  chatCost: 'The whole chat at API prices',
+  next: 'Next request',
+  resend: 'sending the chat again',
+  now: 'now',
+  coldNow: 'cache cold',
+  ifCools: 'if it cools',
+  five: '5 hours',
+  week: 'Week',
+  usd: 'At API prices',
+  how: 'How it is counted',
+  help: 'The price of the next request covers only sending again what the chat already holds. While the cache is warm the chat is read from it and costs little; once it has cooled (an hour without requests) or the model has changed, the whole chat is written again. The answer, new text and the turn\'s further requests come on top. The shares of the limits are fitted on a Pro plan and may be off by about one and a half times; dollars are at API prices, a subscription is not charged them.',
+  limits: 'Limits',
+  refresh: 'Refresh',
+  reset: when => `resets ${when}`,
+  until: (d, h, m) => (d > 0 ? `in ${d} d${h > 0 ? ` ${h} h` : ''}` : h > 0 ? `in ${h} h${m > 0 ? ` ${m} min` : ''}` : `in ${m} min`),
+  short: 'Short answers',
+  shortLabels: { off: 'Off', once: 'One answer', always: 'Always' },
+  shortNote: {
+    off: 'Answers of the usual length.',
+    once: 'The next answer will be short, then it turns itself off.',
+    always: 'Every answer in every chat is short until you turn it off.',
+  },
+  agents: 'Agents',
+  openHint: 'press one to open it',
+  none: 'None in this chat right now.',
+  ctxAlt: 'Context',
+  cacheAlt: 'Cache',
+  agentAlt: 'Agent tokens',
+  widgetFive: (used, request) => `5h ${used}${request ? ` · request ${request}` : ''}`,
+  widgetRest: (cache, week) => `${cache === null ? 'cache cold' : `cache ${cache} min`}${week === null ? '' : ` · week ${week}`}`,
+  miss: {
+    system_prompt_changed: 'the system prompt changed',
+    tools_changed: 'the set of tools changed',
+    model_changed: 'the model changed',
+    fast_mode_changed: 'fast mode was switched',
+    cache_scope_or_ttl_changed: 'the cache lifetime changed',
+    betas_changed: 'request settings changed',
+    effort_changed: 'the effort changed',
+    thinking_mode_changed: 'the thinking mode changed',
+    thinking_display_changed: 'the thinking display changed',
+    auto_mode_changed: 'auto mode was switched',
+    overage_changed: 'the over-limit mode changed',
+    extra_body_changed: 'request parameters changed',
+    defer_loading_changed: 'the deferred tools changed',
+    messages_rewritten: 'the chat was rewritten (compact or a clear)',
+    ttl_expired_5m: 'the cache expired (5 minutes)',
+    ttl_expired_1h: 'the cache expired (an hour)',
+    likely_server_side: 'likely on the server side',
+    unknown: 'cause not clear',
+  },
+}
+
+const PANE_WORDS: Record<Lang, Words> = { ru: RU, en: EN }
+
+// The engine's causes of a cache miss (`PromptCacheMissCause`), in words; an unknown word stands as it is
+export const missText = (causes: string[], lang: Lang = 'ru') => [...new Set(causes.map(c => PANE_WORDS[lang].miss[c] ?? c))].join(', ')
+
+// Time to a reset in words: "через 2 ч 10 мин", "in 3 d 4 h", "через 7 мин"
+export function untilText(ms: number, lang: Lang = 'ru') {
   const m = Math.max(0, Math.ceil(ms / 60_000))
-  const d = Math.floor(m / 1440)
-  const h = Math.floor((m % 1440) / 60)
-  const min = m % 60
-  if (d > 0) return `через ${d} дн${h > 0 ? ` ${h} ч` : ''}`
-  if (h > 0) return `через ${h} ч${min > 0 ? ` ${min} мин` : ''}`
-  return `через ${min} мин`
+  return PANE_WORDS[lang].until(Math.floor(m / 1440), Math.floor((m % 1440) / 60), m % 60)
 }
 
-const SHORT: [ShortMode, string][] = [['off', 'Выкл'], ['once', 'Один ответ'], ['always', 'Всегда']]
-const SHORT_NOTE: Record<ShortMode, string> = {
-  off: 'Ответы обычной длины.',
-  once: 'Следующий ответ будет коротким, потом выключится само.',
-  always: 'Все ответы во всех чатах короткие, пока не выключите.',
-}
-
-const HELP = 'Цена следующего запроса считается только за повторную отправку того, что уже есть в чате. Пока кеш тёплый, чат читается из кеша и стоит мало; если кеш остыл (час без запросов) или сменилась модель, весь чат записывается заново. Ответ модели, новый текст и следующие запросы хода добавятся сверху. Доли лимитов подогнаны под тариф Pro и могут ошибаться раза в полтора; доллары по ценам API, на подписке их не списывают.'
+const SHORT_ORDER: ShortMode[] = ['off', 'once', 'always']
+const LANGS: Lang[] = ['ru', 'en']
 
 // `Svg` exists on the desktop only; without it the numbers stand alone
 type PaneUi = ClientElements & { Svg?: ElementConstructor<SvgProps> }
@@ -94,6 +223,7 @@ type PaneUi = ClientElements & { Svg?: ElementConstructor<SvgProps> }
 const barWidth = (columns: number) => Math.max(200, Math.min(640, Math.round(columns * 7.5) - 48))
 
 export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act: PaneActions) {
+  const t = PANE_WORDS[v.lang]
   const step = v.resend === null ? null : stepCost(v.model, v.resend, v.ttl)
   const name = priceOf(v.model)?.name ?? v.model ?? '—'
   const warm = v.warmMinutes !== null
@@ -105,8 +235,8 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
   if (v.placement === 'widget') {
     return (
       <Box flexDirection="column">
-        <Text bold>{v.five === null ? name : `5 ч ${fmtShare(v.five)}${now ? ` · запрос ${aboutShare(now.five)}` : ''}`}</Text>
-        <Text dimColor>{`${warm ? `кеш ${v.warmMinutes} мин` : 'кеш остыл'}${v.week === null ? '' : ` · неделя ${fmtShare(v.week)}`}`}</Text>
+        <Text bold>{v.five === null ? name : t.widgetFive(fmtShare(v.five), now ? aboutShare(now.five) : null)}</Text>
+        <Text dimColor>{t.widgetRest(v.warmMinutes, v.week === null ? null : fmtShare(v.week))}</Text>
       </Box>
     )
   }
@@ -137,7 +267,7 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
     <Box key={key} flexDirection="column">
       <Box justifyContent="space-between">
         <Text>{`${label} ${fmtShare(used)}`}</Text>
-        {resetMs === null ? null : <Text dimColor>{`сброс ${untilText(resetMs)}`}</Text>}
+        {resetMs === null ? null : <Text dimColor>{t.reset(untilText(resetMs, v.lang))}</Text>}
       </Box>
       {bar(`${key}b`, limitBar(used, now?.[key] ?? 0, step?.cold[key] ?? 0, w), `${label}: ${fmtShare(used)}`)}
     </Box>
@@ -149,55 +279,61 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
 
   return (
     <Box flexDirection="column" rowGap={1}>
-      {card('chat', name, <Text dimColor>{v.tokens === null ? 'размер ещё не известен' : `${fmt(v.tokens)} токенов`}</Text>, [
-        v.tokens === null ? null : bar('ctxb', contextBar(v.ctxPercent, v.tokens, w), 'Контекст'),
+      <Box key="lang" justifyContent="flex-end" columnGap={1}>
+        {LANGS.map(l => (
+          <Button key={`lang-${l}`} variant={v.lang === l ? 'primary' : 'secondary'} label={l.toUpperCase()} onPress={() => act.setLang(l)} />
+        ))}
+      </Box>
+
+      {card('chat', name, <Text dimColor>{v.tokens === null ? t.sizeUnknown : t.tokens(fmt(v.tokens))}</Text>, [
+        v.tokens === null ? null : bar('ctxb', contextBar(v.ctxPercent, v.tokens, w), t.ctxAlt),
         <Box key="cacheh" justifyContent="space-between" marginTop={1}>
-          <Text>{warm ? `Кеш тёплый, ещё ${v.warmMinutes} мин` : 'Кеш остыл'}</Text>
-          <Text dimColor>{v.ttl === '1h' ? 'живёт час' : 'живёт 5 минут'}</Text>
+          <Text>{v.warmMinutes !== null ? t.warm(v.warmMinutes) : t.cold}</Text>
+          <Text dimColor>{t.lives[v.ttl]}</Text>
         </Box>,
-        bar('cacheb', cacheBar(v.warmMinutes ?? 0, v.ttl, w), 'Кеш'),
-        v.miss && v.miss.length > 0 ? <Text key="miss" dimColor>{`Последний промах: ${missText(v.miss)}`}</Text> : null,
+        bar('cacheb', cacheBar(v.warmMinutes ?? 0, v.ttl, w), t.cacheAlt),
+        v.miss && v.miss.length > 0 ? <Text key="miss" dimColor>{t.lastMiss(missText(v.miss, v.lang))}</Text> : null,
         v.spent === null ? null : (
           <Box key="spent" justifyContent="space-between" marginTop={1}>
-            <Text dimColor>Весь чат по ценам API</Text>
+            <Text dimColor>{t.chatCost}</Text>
             <Text>{fmtUsd(v.spent)}</Text>
           </Box>
         ),
       ])}
 
-      {step && now ? card('next', 'Следующий запрос', <Text dimColor>повторная отправка чата</Text>, [
-        row('th', '', warm ? 'сейчас' : 'кеш остыл', warm ? 'если остынет' : '', true),
-        v.five === null ? null : row('t5', '5 часов', aboutShare(now.five), warm ? aboutShare(step.cold.five) : ''),
-        v.week === null ? null : row('tw', 'Неделя', aboutShare(now.week), warm ? aboutShare(step.cold.week) : ''),
-        row('tu', 'По ценам API', fmtUsd(now.usd), warm ? fmtUsd(step.cold.usd) : ''),
+      {step && now ? card('next', t.next, <Text dimColor>{t.resend}</Text>, [
+        row('th', '', warm ? t.now : t.coldNow, warm ? t.ifCools : '', true),
+        v.five === null ? null : row('t5', t.five, aboutShare(now.five), warm ? aboutShare(step.cold.five) : ''),
+        v.week === null ? null : row('tw', t.week, aboutShare(now.week), warm ? aboutShare(step.cold.week) : ''),
+        row('tu', t.usd, fmtUsd(now.usd), warm ? fmtUsd(step.cold.usd) : ''),
         <Box key="helpb" marginTop={1}>
-          <Button key="help" plain dimColor label={v.helpOpen ? '▾ Как это считается' : '▸ Как это считается'} onPress={act.toggleHelp} />
+          <Button key="help" plain dimColor label={`${v.helpOpen ? '▾' : '▸'} ${t.how}`} onPress={act.toggleHelp} />
         </Box>,
-        v.helpOpen ? <Text key="helpt" dimColor>{HELP}</Text> : null,
+        v.helpOpen ? <Text key="helpt" dimColor>{t.help}</Text> : null,
       ]) : null}
 
-      {v.five === null && v.week === null ? null : card('limits', 'Лимиты', <Button key="refresh" plain dimColor label="Обновить" onPress={act.refresh} />, [
-        v.five === null ? null : limit('five', '5 часов', v.five, v.fiveResetMs),
-        v.week === null ? null : limit('week', 'Неделя', v.week, v.weekResetMs),
+      {v.five === null && v.week === null ? null : card('limits', t.limits, <Button key="refresh" plain dimColor label={t.refresh} onPress={act.refresh} />, [
+        v.five === null ? null : limit('five', t.five, v.five, v.fiveResetMs),
+        v.week === null ? null : limit('week', t.week, v.week, v.weekResetMs),
       ])}
 
-      {card('short', 'Короткие ответы', null, [
+      {card('short', t.short, null, [
         <Box key="shortb" columnGap={1} marginTop={1}>
-          {SHORT.map(([mode, label]) => (
-            <Button key={`short-${mode}`} variant={v.short === mode ? 'primary' : 'secondary'} label={label} onPress={() => act.setShort(mode)} />
+          {SHORT_ORDER.map(mode => (
+            <Button key={`short-${mode}`} variant={v.short === mode ? 'primary' : 'secondary'} label={t.shortLabels[mode]} onPress={() => act.setShort(mode)} />
           ))}
         </Box>,
-        <Text key="shortn" dimColor>{SHORT_NOTE[v.short]}</Text>,
+        <Text key="shortn" dimColor>{t.shortNote[v.short]}</Text>,
       ])}
 
-      {card('agents', active.length > 0 ? `Агенты · ${active.length}` : 'Агенты', shown.length > 0 ? <Text dimColor>нажмите, чтобы открыть</Text> : null, [
-        shown.length === 0 ? <Text key="none" dimColor>В этом чате их сейчас нет.</Text> : null,
+      {card('agents', active.length > 0 ? `${t.agents} · ${active.length}` : t.agents, shown.length > 0 ? <Text dimColor>{t.openHint}</Text> : null, [
+        shown.length === 0 ? <Text key="none" dimColor>{t.none}</Text> : null,
         ...shown.map(a => (
           <Button key={`agent-${a.id}`} plain label={a.description} onPress={() => act.openAgent(a.id)}>
             <Box flexDirection="column" marginTop={1}>
               <Text>{`${MARK[a.status] ?? '○'} ${a.description}`}</Text>
-              <Text dimColor>{[a.type, priceOf(a.model)?.name ?? a.model, `${fmt(a.tokens)} токенов`, a.usd === undefined ? undefined : fmtUsd(a.usd)].filter(Boolean).join(' · ')}</Text>
-              {bar(`agb-${a.id}`, contextBar((a.tokens / most) * 100, 0, w), 'Токены агента')}
+              <Text dimColor>{[a.type, priceOf(a.model)?.name ?? a.model, t.tokens(fmt(a.tokens)), a.usd === undefined ? undefined : fmtUsd(a.usd)].filter(Boolean).join(' · ')}</Text>
+              {bar(`agb-${a.id}`, contextBar((a.tokens / most) * 100, 0, w), t.agentAlt)}
             </Box>
           </Button>
         )),
