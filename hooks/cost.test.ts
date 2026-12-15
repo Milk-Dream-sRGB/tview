@@ -120,3 +120,14 @@ test('pane: in a season the snow lies behind the cards, first, in a frame that p
   expect(images(renderPane(withSvg, { ...PANE_IN, snow: 'winter', placement: 'widget' }, paneActs)).length).toBe(0)
   expect(all(renderPane(fakeUi, { ...PANE_IN, snow: 'winter' }, paneActs)).some(n => n.props.key === 'season')).toBe(false)
 })
+
+test('pane: with the snow every card and the language row are positioned, so they stand over the snow frame and take the presses', () => {
+  const withSvg = { ...(fakeUi as object), Svg: (props: Record<string, unknown>) => ({ type: 'Svg', props }) } as never
+  type Kid = { props: { key?: string; position?: string } }
+  const kidsOf = (tree: unknown): Kid[] => ((tree as { props: { children: unknown } }).props.children as unknown[]).flat(Infinity).filter(Boolean) as Kid[]
+  const rest = kidsOf(renderPane(withSvg, { ...PANE_IN, snow: 'winter' }, paneActs)).filter(k => k.props.key !== 'season')
+  expect(rest.length).toBeGreaterThan(3)
+  for (const k of rest) expect(k.props.position).toBe('relative')
+  // no snow, nothing is positioned: the pane draws as before
+  for (const k of kidsOf(renderPane(withSvg, PANE_IN, paneActs))) expect(k.props.position).toBeUndefined()
+})

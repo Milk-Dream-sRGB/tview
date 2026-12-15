@@ -138,12 +138,19 @@ const corner = (season: Season, mirrored: boolean) => {
 // app clips what leaves the panel (the padding below the row is smaller than a row). Tune DRIFT_PAD if the
 // drift floats above the panel's bottom edge (raise it) or is cut (lower it).
 export const DRIFT_MIN = 2
-export const DRIFT_MAX = 14
+export const DRIFT_MAX = 16
 export const DRIFT_PAD = 7
 
-export function drift(season: Season, w: number, percent: number | null) {
-  if (season !== 'winter' || percent === null || !(percent > 0)) return null
-  const vis = DRIFT_MIN + (Math.min(100, percent) / 100) * (DRIFT_MAX - DRIFT_MIN)
+// How full the snow heap is, 0 to 1: by the context's tokens, full at 400k (where the context icon turns red), as the
+// user sees the chat grow; by the percent of the window only when the tokens are not known. (The percent alone
+// gave a hand's breadth of snow at 300k in a 1M window.)
+export const DRIFT_FULL_TOKENS = 400_000
+export const driftFill = (ctx: { percent: number; tokens?: number }) => (ctx.tokens !== undefined ? ctx.tokens / DRIFT_FULL_TOKENS : ctx.percent / 100)
+
+export function drift(season: Season, w: number, fill: number | null) {
+  if (season !== 'winter' || fill === null || !(fill > 0)) return null
+  // a square root: the first tens of thousands of tokens already show
+  const vis = DRIFT_MIN + Math.sqrt(Math.min(1, fill)) * (DRIFT_MAX - DRIFT_MIN)
   const h = Math.round((vis + DRIFT_PAD) * 10) / 10
   const r = rng(4242)
   // A heap's top line: smooth hummocks every ~50 px, a back layer a little higher and fainter
@@ -165,13 +172,13 @@ export function drift(season: Season, w: number, percent: number | null) {
 export const PANEL_ROWS = 3
 export const FIELD_PX = ROW_PX * PANEL_ROWS
 
-// The layers of a season for a band `cells` wide; `percent` is how full the context window is (the drift)
-export function seasonLayers(season: Season, cells: number, percent: number | null = null) {
+// The layers of a season for a band `cells` wide; `fill` (0 to 1) is how full the snow heap is (the drift)
+export function seasonLayers(season: Season, cells: number, fill: number | null = null) {
   const w = Math.round(cells * CELL_PX)
   const f = field(season, w, FIELD_PX, PANEL_ROWS)
   return {
     field: f.svg, fieldWidth: f.width, fieldHeight: f.height,
-    drift: drift(season, w, percent),
+    drift: drift(season, w, fill),
     left: corner(season, false), right: corner(season, true), cornerWidth: CORNER_PX, height: ROW_PX,
   }
 }

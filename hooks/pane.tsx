@@ -259,7 +259,7 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
 
   // A card: a rounded frame, its title on the left and something small on the right
   const card = (key: string, title: string, right: RenderChildren, body: RenderChildren) => (
-    <Box key={key} flexDirection="column" borderStyle="round" borderDimColor paddingX={1} rowGap={0}>
+    <Box key={key} position={above} flexDirection="column" borderStyle="round" borderDimColor paddingX={1} rowGap={0}>
       <Box key={`${key}h`} justifyContent="space-between">
         <Text bold>{title}</Text>
         {right ?? null}
@@ -288,6 +288,11 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
       {bar(`${key}b`, limitBar(used, now?.[key] ?? 0, step?.cold[key] ?? 0, w), `${label}: ${fmtShare(used)}`)}
     </Box>
   )
+  // With the snow behind the pane, every other child of the root is positioned too: the snow is an absolute
+  // frame, a positioned thing paints over the ones that are not, and so it covered the cards and took the
+  // presses and the wheel (0.63.0: the language and season buttons and the scrolling stopped). Positioned,
+  // they paint in order, after it, and stand over it.
+  const above = Svg && v.snow ? ('relative' as const) : undefined
 
   // The season's drawing behind the cards (0.62.0), first among the siblings so everything paints over it; a
   // frame that plays the fall (`isInteractive`), as in the band. Sized by the pane's columns and rows (a cell is
@@ -309,7 +314,7 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
   return (
     <Box flexDirection="column" rowGap={1}>
       {Svg && v.snow ? snowLayer(v.snow) : null}
-      <Box key="lang" justifyContent="flex-end" columnGap={1}>
+      <Box key="lang" position={above} justifyContent="flex-end" columnGap={1}>
         {LANGS.map(l => (
           <Button key={`lang-${l}`} variant={v.lang === l ? 'primary' : 'secondary'} label={l.toUpperCase()} onPress={() => act.setLang(l)} />
         ))}

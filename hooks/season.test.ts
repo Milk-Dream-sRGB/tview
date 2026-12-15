@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { DRIFT_MAX, DRIFT_PAD, DRIFT_MIN, SEASONS, activeSeason, drift, parseSeasonMode, seasonField, seasonLayers, seasonOf } from './season'
+import { DRIFT_MAX, DRIFT_PAD, DRIFT_MIN, SEASONS, activeSeason, drift, driftFill, parseSeasonMode, seasonField, seasonLayers, seasonOf } from './season'
 
 test('seasonOf: the calendar seasons by whole months, December to February is winter', () => {
   const at = (m: number, d = 15) => seasonOf(new Date(2026, m, d))
@@ -81,25 +81,28 @@ test('seasonField: the side pane gets snow over its whole area, sparser than the
   expect(Math.min(...durs)).toBeGreaterThan(200)
 })
 
-test('drift: only in winter and only with some context, growing with it, inside its limits', () => {
+test('drift: only in winter and only with some context, growing with it (quickly at first), inside its limits', () => {
   expect(drift('winter', 800, null)).toBeNull()
   expect(drift('winter', 800, 0)).toBeNull()
-  for (const s of ['spring', 'summer', 'autumn'] as const) expect(drift(s, 800, 50)).toBeNull()
-  const at = (p: number) => drift('winter', 800, p)?.height ?? 0
-  expect(at(1)).toBeGreaterThanOrEqual(DRIFT_MIN + DRIFT_PAD)
-  expect(at(20)).toBeGreaterThan(at(1))
-  expect(at(60)).toBeGreaterThan(at(20))
-  expect(at(100)).toBeLessThanOrEqual(DRIFT_MAX + DRIFT_PAD)
-  expect(at(250)).toBe(at(100))
-  const d = drift('winter', 800, 40)
+  for (const s of ['spring', 'summer', 'autumn'] as const) expect(drift(s, 800, 0.5)).toBeNull()
+  const at = (f: number) => drift('winter', 800, f)?.height ?? 0
+  expect(at(0.01)).toBeGreaterThanOrEqual(DRIFT_MIN + DRIFT_PAD)
+  expect(at(0.2)).toBeGreaterThan(at(0.01))
+  expect(at(0.6)).toBeGreaterThan(at(0.2))
+  expect(at(1)).toBeLessThanOrEqual(DRIFT_MAX + DRIFT_PAD)
+  expect(at(2.5)).toBe(at(1))
+  // 300k tokens of a 1M window (30%) must show most of the heap: the percent alone gave a hand's breadth
+  const visible = (f: number) => at(f) - DRIFT_PAD
+  expect(visible(driftFill({ percent: 30, tokens: 300_000 }))).toBeGreaterThan(0.8 * DRIFT_MAX)
+  expect(Math.round(driftFill({ percent: 30 }) * 100)).toBe(30)
+  const d = drift('winter', 800, 0.4)
   expect(d?.svg).not.toContain('NaN')
   expect(d?.svg.startsWith('<svg ')).toBe(true)
 })
-
 test('seasonLayers: the band box is three rows tall and carries the drift only in winter, by the context', () => {
-  const w = seasonLayers('winter', 100, 40)
+  const w = seasonLayers('winter', 100, 0.4)
   expect(w.fieldHeight).toBe(54)
   expect(w.drift).not.toBeNull()
   expect(seasonLayers('winter', 100).drift).toBeNull()
-  expect(seasonLayers('spring', 100, 40).drift).toBeNull()
+  expect(seasonLayers('spring', 100, 0.4).drift).toBeNull()
 })

@@ -6,7 +6,7 @@ import type { CacheState } from './cost'
 import { CACHE_TTL_MS, DOT_GREEN, PALE_ORANGE, PALE_RED, PALE_YELLOW, renewBadge } from './shared'
 import type { ShortMode } from './shared'
 import { agentsIcon, writeIcon, cacheIcon, chatIcon, ctxIcon, fiveIcon, inputIcon, outputIcon, readIcon, resetIcon, shortIcon, stepsIcon, turnsIcon, weekIcon } from './icons'
-import { PANEL_ROWS, seasonLayers } from './season'
+import { PANEL_ROWS, driftFill, seasonLayers } from './season'
 import type { Season } from './season'
 import { NB, GAP, SEP_W, isSep, cacheLeft as cacheText, fitRow, fmt, chatCounts, pie, resetLeft, slot } from './layout'
 
@@ -232,7 +232,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   // depend on the measured cell width. Nothing in it is pressable.
   const seasonLayer = (season: Season) => {
     if (!Svg) return null
-    const l = seasonLayers(season, width, v.ctx ? v.ctx.percent : null)
+    const l = seasonLayers(season, width, v.ctx ? driftFill(v.ctx) : null)
     // The box starts a row above the band's row and spans PANEL_ROWS rows, so the snow reaches the panel's
     // padding above and below the row; the app clips what goes past the panel. The corner signs stand at the row.
     return (
