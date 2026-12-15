@@ -48,7 +48,7 @@ const paneLang = atom({ plugin: 'tview', key: 'paneLang' } as const, 'ru')
 // The seasonal drawing under the band: `auto` (by the calendar), `off` or a named season; kept in the store as `season`
 const seasonMode = atom({ plugin: 'tview', key: 'seasonMode' } as const, 'auto')
 // Whether the snow lies behind the side pane too (a switch of its own: see pane.tsx), kept as `season:pane`
-const paneSnow = atom({ plugin: 'tview', key: 'paneSnow' } as const, true)
+const paneSnow = atom({ plugin: 'tview', key: 'paneSnow' } as const, false)
 const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
 const PANE = 'tview'
 // Requests of a running turn that began with the 5-hour limit used up, by agent and turn id
@@ -199,7 +199,7 @@ async function syncSeason($: EngineInterface) {
   const m = parseSeasonMode(await $.store.get('season')) ?? 'auto'
   const pane = await $.store.get('season:pane')
   await update($, seasonMode, () => m)
-  await update($, paneSnow, () => (pane !== false))
+  await update($, paneSnow, () => pane === true)
 }
 
 async function setSeason($: EngineInterface, m: SeasonMode) {
@@ -207,7 +207,7 @@ async function setSeason($: EngineInterface, m: SeasonMode) {
   await $.store.set('season', m)
 }
 
-// The snow behind the side pane has a switch of its own (on by default), kept in the store as `season:pane`
+// The snow behind the side pane has a switch of its own (off by default), kept in the store as `season:pane`
 async function setPaneSnow($: EngineInterface, wanted: boolean) {
   await update($, paneSnow, () => wanted)
   await $.store.set('season:pane', wanted)
@@ -378,7 +378,7 @@ async function statCommand($: EngineInterface, args: string) {
   if (word === 'season') {
     if (arg === 'pane') {
       if (arg2 === 'on' || arg2 === 'off') await setPaneSnow($, arg2 === 'on')
-      const shown = (await $.store.get('season:pane')) !== false
+      const shown = (await $.store.get('season:pane')) === true
       return say(`Снег в боковой панели: ${shown ? 'включён' : 'выключен'}. Сменить: /tview season pane on | off`, `Snow behind the side pane: ${shown ? 'on' : 'off'}. Change: /tview season pane on | off`)
     }
     if (arg !== undefined) {

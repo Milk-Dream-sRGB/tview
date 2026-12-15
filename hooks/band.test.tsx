@@ -132,3 +132,32 @@ test('the band keeps no focus ring after a press, a pane keeps its own', async (
   const pane = await $.ui.focus({ component: 'Pane', requestId: 'tview', plugin: 'tview', element: 'help', origin: { kind: 'person' } })
   expect(pane.deny).toBeUndefined()
 })
+
+// The user's report of 0.63.2: the language and season buttons of the pane did nothing. The engine's own
+// surfaces cannot show a frame lying over a button, but they do check the tree and run the presses.
+test('the pane: language, season and snow buttons press, with the pane snow off (the default) and on', async ($, on) => {
+  const kept = engine(on)
+  let version = 100
+  for (const snowOn of [false, true]) {
+    kept.set('paneSnow', { value: snowOn, version: version++ })
+    const props = { title: 'tview', isFocused: false, bodyColumns: 70, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as const
+    const ui = await $.ui.mount({ plugin: 'tview', component: 'Pane', requestId: 'tview', props, surface: 'desktop' })
+    const keys = (await ui.findAll({ type: 'Button' })).map(b => b.key)
+    for (const key of ['lang-ru', 'lang-en', 'season-auto', 'season-off', 'season-winter', 'season-spring', 'season-summer', 'season-autumn', 'panesnow-on', 'panesnow-off']) expect(keys).toContain(key)
+    // the snow box is there only when it is wanted
+    expect((await ui.find({ key: 'season' })) !== undefined).toBe(snowOn)
+    await ui.press({ key: 'lang-en' })
+    expect(kept.get('paneLang')?.value).toBe('en')
+    await ui.press({ key: 'lang-ru' })
+    expect(kept.get('paneLang')?.value).toBe('ru')
+    await ui.press({ key: 'season-spring' })
+    expect(kept.get('seasonMode')?.value).toBe('spring')
+    await ui.press({ key: 'season-auto' })
+    expect(kept.get('seasonMode')?.value).toBe('auto')
+    await ui.press({ key: 'panesnow-on' })
+    expect(kept.get('paneSnow')?.value).toBe(true)
+    await ui.press({ key: 'panesnow-off' })
+    expect(kept.get('paneSnow')?.value).toBe(false)
+    await ui.unmount()
+  }
+})
