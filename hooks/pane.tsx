@@ -41,6 +41,9 @@ type PaneInput = {
   lang: Lang
   // The season drawn behind the pane (null: none) and the rows of its body, for the size of that drawing
   snow: Season | null
+  // Whether the snow behind this pane is wanted: a switch of its own, because a frame in a scrolling pane may
+  // make the app scroll on its own (the user, 0.63.2)
+  paneSnow: boolean
   rows: number
   // The season setting (auto, off or a named season)
   season: SeasonMode
@@ -49,7 +52,7 @@ type PaneInput = {
   columns: number
   agents: PaneAgent[]
 }
-type PaneActions = { setShort: (m: ShortMode) => void; refresh: () => void; openAgent: (id: string) => void; toggleHelp: () => void; setLang: (l: Lang) => void; setSeason: (m: SeasonMode) => void }
+type PaneActions = { setShort: (m: ShortMode) => void; refresh: () => void; openAgent: (id: string) => void; toggleHelp: () => void; setLang: (l: Lang) => void; setSeason: (m: SeasonMode) => void; setPaneSnow: (on: boolean) => void }
 
 const MARK: Record<string, string> = { running: '●', pending: '○', waiting: '◐', idle: '○', completed: '✓', failed: '✕', killed: '✕' }
 const ACTIVE = new Set(['pending', 'running', 'waiting'])
@@ -83,6 +86,8 @@ type Words = {
   seasons: string
   seasonLabels: Record<SeasonMode, string>
   seasonNote: string
+  paneSnow: string
+  onOff: [string, string]
   agents: string
   openHint: string
   none: string
@@ -120,6 +125,8 @@ const RU: Words = {
   seasons: 'Времена года',
   seasonLabels: { auto: 'По календарю', off: 'Выкл', winter: 'Зима', spring: 'Весна', summer: 'Лето', autumn: 'Осень' },
   seasonNote: 'Едва заметный рисунок под строкой: зимой снег (декабрь, январь, февраль), весной, летом и осенью по маленькому знаку. «По календарю» берёт сезон из даты; остальные кнопки показывают сезон заранее.',
+  paneSnow: 'Снег в этой панели',
+  onOff: ['Вкл', 'Выкл'],
   shortLabels: { off: 'Выкл', once: 'Один ответ', always: 'Всегда' },
   shortNote: {
     off: 'Ответы обычной длины.',
@@ -182,6 +189,8 @@ const EN: Words = {
   seasons: 'Seasons',
   seasonLabels: { auto: 'By calendar', off: 'Off', winter: 'Winter', spring: 'Spring', summer: 'Summer', autumn: 'Autumn' },
   seasonNote: 'A barely visible drawing under the row: snow in winter (December to February, in the band and behind this pane), one small sign in spring, summer and autumn. "By calendar" takes the season from the date; the other buttons preview a season.',
+  paneSnow: 'Snow in this pane',
+  onOff: ['On', 'Off'],
   shortLabels: { off: 'Off', once: 'One answer', always: 'Always' },
   shortNote: {
     off: 'Answers of the usual length.',
@@ -299,12 +308,15 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
   // about 8 px wide and 20 px tall); a longer body than that shows no more of it.
   const snowLayer = (season: Season) => {
     if (!Svg) return null
-    const f = seasonField(season, v.columns * 8, Math.max(200, Math.min(1400, v.rows * 20)))
-    // Clipped to the body (columns by rows, the engine's own cells): the frame is taller than that when the
-    // cells are not 20 px, and what overflowed made the app's own scrollbar appear, which fought the engine's
-    // scroll (it moved a little and flew back to the top, the user, 0.63.1)
+    // A margin all round (2 columns, 3 rows): the box lies exactly on the body's size in the engine's cells, and
+    // where a row is a pixel or two off, or the body has a little padding, its edge stuck out and the app grew a
+    // scrollbar of its own over a body that needed none, which fought the engine's scroll (the user: it jumped
+    // when everything fitted, and scrolled well when the pane was made small, 0.63.2)
+    const cols = Math.max(1, v.columns - 2)
+    const rows = Math.max(1, v.rows - 3)
+    const f = seasonField(season, cols * 8, Math.max(100, Math.min(1400, rows * 20)))
     return (
-      <Box key="season" position="absolute" top={0} left={0} width={v.columns} height={v.rows} overflow="hidden">
+      <Box key="season" position="absolute" top={0} left={0} width={cols} height={rows} overflow="hidden">
         <Svg source={f.svg} alt="" width={f.width} height={f.height} isInteractive />
       </Box>
     )
@@ -369,6 +381,11 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
           {SEASON_MODES.map(mode => (
             <Button key={`season-${mode}`} variant={v.season === mode ? 'primary' : 'secondary'} label={t.seasonLabels[mode]} onPress={() => act.setSeason(mode)} />
           ))}
+        </Box>,
+        <Box key="panesnow" columnGap={1}>
+          <Text>{t.paneSnow}</Text>
+          <Button key="panesnow-on" variant={v.paneSnow ? 'primary' : 'secondary'} label={t.onOff[0]} onPress={() => act.setPaneSnow(true)} />
+          <Button key="panesnow-off" variant={v.paneSnow ? 'secondary' : 'primary'} label={t.onOff[1]} onPress={() => act.setPaneSnow(false)} />
         </Box>,
         <Text key="seasonn" dimColor>{t.seasonNote}</Text>,
       ])}

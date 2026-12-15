@@ -59,6 +59,7 @@ The mod quietly collects numbers (numbers only, message text is never stored) an
 | `/tview 7`, `/tview 90`, `/tview all` | The same for another period. |
 | `/tview renew 7` | Monthly plan: the day of the month it renews on (the 7th). Yearly plan: `/tview renew 22.10` (day.month). `/tview renew off` removes it, `/tview renew` shows the days left. |
 | `/tview season auto` | The seasonal drawing under the band. `auto` follows the calendar, `off` hides it, `winter`, `spring`, `summer` or `autumn` shows that season in advance. The side pane has the same buttons. |
+| `/tview season pane on` | Turns the snow behind the side pane on or off (`off`); the band keeps its drawing. The same two buttons are in the pane's Seasons card. |
 | `/tview reset confirm` | Erase the collected statistics. Without the word `confirm` it only warns. |
 | `/tview debug` | Diagnostics for missing dots in a chat: what the refresh keeps, its last problem, and the call made again with its error shown. |
 | `/tview help` | A help card in the chat: what each icon means, the buttons (two lines, the stack, the chat icons) and the colours of the chat icons. Russian by default, `/tview help en` for English. |

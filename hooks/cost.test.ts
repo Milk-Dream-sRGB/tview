@@ -51,7 +51,7 @@ test('bars: used, then what the request adds; the cache goes out segment by segm
 
 const PANE_IN = {
   model: 'claude-sonnet-5-5', tokens: 320_000, resend: 300_000, miss: ['model_changed'], spent: 4.2, ttl: '1h' as const, warmMinutes: 42, ctxPercent: 30,
-  five: 4, week: 56, fiveResetMs: 130 * 60_000, weekResetMs: (3 * 24 + 4) * 3_600_000, short: 'off' as const, helpOpen: false, lang: 'ru' as const, season: 'auto' as const, snow: null, rows: 40, placement: 'dock', columns: 80,
+  five: 4, week: 56, fiveResetMs: 130 * 60_000, weekResetMs: (3 * 24 + 4) * 3_600_000, short: 'off' as const, helpOpen: false, lang: 'ru' as const, season: 'auto' as const, snow: null, paneSnow: true, rows: 40, placement: 'dock', columns: 80,
   agents: [
     { id: 'a1', description: 'Поиск', type: 'Explore', status: 'running', model: 'claude-haiku-5-5', tokens: 42_000, usd: 0.012 },
     { id: 'a0', description: 'Старый', type: 'Explore', status: 'completed', tokens: 1_000 },
@@ -65,6 +65,7 @@ const paneActs = {
   toggleHelp: () => void paneCalls.push('help'),
   setLang: (l: string) => void paneCalls.push(`lang ${l}`),
   setSeason: (m: string) => void paneCalls.push(`season ${m}`),
+  setPaneSnow: (on: boolean) => void paneCalls.push(`panesnow ${on}`),
 }
 
 test('pane: cards for the chat, the next request as a table, the limits with their resets, short, the agents', () => {
@@ -132,10 +133,21 @@ test('pane: with the snow every card and the language row are positioned, so the
   for (const k of kidsOf(renderPane(withSvg, PANE_IN, paneActs))) expect(k.props.position).toBeUndefined()
 })
 
-test('pane: the snow is clipped to the body (columns by rows), so it cannot make the app scroll on its own', () => {
+test('pane: the snow is clipped inside the body with a margin, so it cannot make the app scroll on its own', () => {
   const withSvg = { ...(fakeUi as object), Svg: (props: Record<string, unknown>) => ({ type: 'Svg', props }) } as never
   const box = all(renderPane(withSvg, { ...PANE_IN, snow: 'winter', columns: 70, rows: 31 }, paneActs)).find(n => n.props.key === 'season')
   expect(box?.props.overflow).toBe('hidden')
-  expect(box?.props.width).toBe(70)
-  expect(box?.props.height).toBe(31)
+  // a margin of two columns and three rows all round, so the box can never stick out of the body
+  expect(box?.props.width).toBe(68)
+  expect(box?.props.height).toBe(28)
+})
+
+test('pane: the snow in the pane has a switch of its own, two buttons that press', () => {
+  paneCalls.length = 0
+  const tree = renderPane(fakeUi, { ...PANE_IN, paneSnow: true }, paneActs)
+  expect(button(tree, 'panesnow-on')?.props.variant).toBe('primary')
+  expect(button(tree, 'panesnow-off')?.props.variant).toBe('secondary')
+  ;(button(tree, 'panesnow-off')?.props.onPress as () => void)()
+  expect(paneCalls).toEqual(['panesnow false'])
+  expect(button(renderPane(fakeUi, { ...PANE_IN, paneSnow: false }, paneActs), 'panesnow-off')?.props.variant).toBe('primary')
 })
