@@ -116,7 +116,7 @@ const RU: Words = {
   short: 'Короткие ответы',
   seasons: 'Времена года',
   seasonLabels: { auto: 'По календарю', off: 'Выкл', winter: 'Зима', spring: 'Весна', summer: 'Лето', autumn: 'Осень' },
-  seasonNote: 'Едва заметный рисунок под строкой: зимой иней и снег (декабрь, январь, февраль), весной, летом и осенью по маленькому знаку. «По календарю» берёт сезон из даты; остальные кнопки показывают сезон заранее.',
+  seasonNote: 'Едва заметный рисунок под строкой: зимой снег (декабрь, январь, февраль), весной, летом и осенью по маленькому знаку. «По календарю» берёт сезон из даты; остальные кнопки показывают сезон заранее.',
   shortLabels: { off: 'Выкл', once: 'Один ответ', always: 'Всегда' },
   shortNote: {
     off: 'Ответы обычной длины.',
@@ -178,7 +178,7 @@ const EN: Words = {
   short: 'Short answers',
   seasons: 'Seasons',
   seasonLabels: { auto: 'By calendar', off: 'Off', winter: 'Winter', spring: 'Spring', summer: 'Summer', autumn: 'Autumn' },
-  seasonNote: 'A barely visible drawing under the row: frost and snow in winter (December to February), one small sign in spring, summer and autumn. "By calendar" takes the season from the date; the other buttons preview a season.',
+  seasonNote: 'A barely visible drawing under the row: snow in winter (December to February), one small sign in spring, summer and autumn. "By calendar" takes the season from the date; the other buttons preview a season.',
   shortLabels: { off: 'Off', once: 'One answer', always: 'Always' },
   shortNote: {
     off: 'Answers of the usual length.',

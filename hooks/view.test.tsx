@@ -257,9 +257,12 @@ test('band: once the cache has cooled the numbers of the last turn show a dash',
 const withSvg = { ...(fakeUi as object), Svg: (props: Record<string, unknown>) => ({ type: 'Svg', props }) } as never
 const seasonImages = (tree: unknown) => all(tree).filter(n => n.type === 'Svg' && n.props.alt === '')
 
-test('band: the season lies under the row as three images, first among the siblings, and none of them is a button', () => {
+test('band: the season lies under the row, first among the siblings, drawn in a frame that plays the fall, and none of it is a button', () => {
   const tree = renderBand(withSvg, input({ season: 'winter' }), acts)
-  expect(seasonImages(tree).length).toBe(3)
+  // winter: the snow field alone; spring: the field and a sign at each end
+  expect(seasonImages(tree).length).toBe(1)
+  expect(seasonImages(tree)[0]?.props.isInteractive).toBe(true)
+  expect(seasonImages(renderBand(withSvg, input({ season: 'spring' }), acts)).length).toBe(3)
   const first = all(tree).find(n => n.props.key === 'season')
   expect(first?.props.position).toBe('absolute')
   expect(first?.props.overflow).toBe('hidden')

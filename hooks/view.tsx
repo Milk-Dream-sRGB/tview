@@ -235,9 +235,10 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
     const l = seasonLayers(season, width)
     return (
       <Box key="season" position="absolute" top={0} left={0} width={width} height={1} overflow="hidden">
-        <Box position="absolute" top={0} left={0}><Svg source={l.field} alt="" width={l.fieldWidth} height={l.height} /></Box>
-        <Box position="absolute" top={0} left={0}><Svg source={l.left} alt="" width={l.cornerWidth} height={l.height} /></Box>
-        <Box position="absolute" top={0} right={0}><Svg source={l.right} alt="" width={l.cornerWidth} height={l.height} /></Box>
+        {/* isInteractive: the image is drawn in a sandboxed frame where the falling (SMIL) plays; drawn as a plain image it stood still (the user, 2026-12-16) */}
+        <Box position="absolute" top={0} left={0}><Svg source={l.field} alt="" width={l.fieldWidth} height={l.height} isInteractive /></Box>
+        {l.left ? <Box position="absolute" top={0} left={0}><Svg source={l.left} alt="" width={l.cornerWidth} height={l.height} /></Box> : null}
+        {l.right ? <Box position="absolute" top={0} right={0}><Svg source={l.right} alt="" width={l.cornerWidth} height={l.height} /></Box> : null}
       </Box>
     )
   }

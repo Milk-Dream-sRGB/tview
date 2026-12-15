@@ -55,30 +55,22 @@ const petal = '<ellipse rx="1.9" ry="1" />'
 const leaf = '<path d="M0 -2.6C2.2 -1 2.2 1.6 0 2.6C-2.2 1.6 -2.2 -1 0 -2.6Z"/>'
 const glint = '<path d="M0 -2.4L.55 -.55L2.4 0L.55 .55L0 2.4L-.55 .55L-2.4 0L-.55 -.55Z"/>'
 
-type Kind = { shape: (r: () => number) => string; fall: boolean; opacity: [number, number]; per: number }
+type Kind = { shape: (r: () => number) => string; fall: boolean; opacity: [number, number]; per: number; max: number; dur: [number, number] }
 const KIND: Record<Season, Kind> = {
-  winter: { shape: r => (r() < 0.3 ? flake(1.9 + r()) : dot(0.7 + r() * 0.7)), fall: true, opacity: [0.3, 0.55], per: 62 },
-  spring: { shape: () => petal, fall: true, opacity: [0.35, 0.55], per: 150 },
-  summer: { shape: () => glint, fall: false, opacity: [0.3, 0.6], per: 190 },
-  autumn: { shape: () => leaf, fall: true, opacity: [0.35, 0.6], per: 170 },
+  winter: { shape: r => (r() < 0.25 ? flake(2.3 + r()) : dot(0.9 + r() * 0.9)), fall: true, opacity: [0.3, 0.6], per: 14, max: 48, dur: [6, 12] },
+  spring: { shape: () => petal, fall: true, opacity: [0.35, 0.55], per: 150, max: 14, dur: [9, 17] },
+  summer: { shape: () => glint, fall: false, opacity: [0.3, 0.6], per: 190, max: 14, dur: [9, 17] },
+  autumn: { shape: () => leaf, fall: true, opacity: [0.35, 0.6], per: 170, max: 14, dur: [9, 17] },
 }
 
-// The field under the whole row: edge fringe plus particles
+// The field under the whole row: the particles
 function field(season: Season, cells: number) {
   const w = Math.round(cells * CELL_PX)
   const h = ROW_PX
   const r = rng(season.length * 7919 + 17)
   const k = KIND[season]
   let body = ''
-  // Winter's frost fringe: short needles standing on the bottom edge, longer toward the corners
-  if (season === 'winter') {
-    for (let x = 2; x < w; x += 4 + Math.floor(r() * 4)) {
-      const near = Math.max(0, 1 - Math.min(x, w - x) / 90)
-      const len = 1 + r() * 1.6 + near * 4 * r()
-      body += `<path d="M${x} ${h}V${f1(h - len)}" stroke="currentColor" stroke-width=".8" stroke-linecap="round" opacity="${f1(0.22 + near * 0.3)}"/>`
-    }
-  }
-  const n = Math.max(2, Math.min(14, Math.floor(w / k.per)))
+  const n = Math.max(2, Math.min(k.max, Math.floor(w / k.per)))
   for (let i = 0; i < n; i++) {
     const x = 6 + r() * (w - 12)
     const y = r() * h
@@ -86,7 +78,7 @@ function field(season: Season, cells: number) {
     const shape = k.shape(r)
     const rot = Math.floor(r() * 360)
     if (k.fall) {
-      const dur = 9 + Math.floor(r() * 8)
+      const dur = k.dur[0] + Math.floor(r() * (k.dur[1] - k.dur[0] + 1))
       const drift = (r() - 0.5) * 14
       const off = -Math.floor(r() * dur)
       body += `<g opacity="${f1(op)}" transform="translate(${f1(x)} 0)"><g transform="rotate(${rot})">${shape}</g><animateTransform attributeName="transform" type="translate" additive="sum" dur="${dur}s" begin="${off}s" repeatCount="indefinite" values="0 -4;${f1(drift)} ${h + 4}" /></g>`
@@ -99,35 +91,11 @@ function field(season: Season, cells: number) {
   return { svg: wrap(season, w, h, body), width: w, height: h }
 }
 
-// ---- signs at the corners (drawn for the left end; the right end gets the mirrored copy) ----
-const arms = (cx: number, cy: number, len: number, count: number, op: number) => {
-  let s = ''
-  for (let i = 0; i < count; i++) {
-    const a = (i * Math.PI) / count
-    const dx = Math.cos(a) * len
-    const dy = Math.sin(a) * len
-    s += `M${f1(cx - dx)} ${f1(cy - dy)}L${f1(cx + dx)} ${f1(cy + dy)}`
-    // a small branch on each end of the arm
-    const bx = Math.cos(a) * len * 0.62
-    const by = Math.sin(a) * len * 0.62
-    for (const sg of [-1, 1]) {
-      const ex = cx + sg * bx
-      const ey = cy + sg * by
-      const ba = a + 0.9
-      s += `M${f1(ex)} ${f1(ey)}l${f1(Math.cos(ba) * len * 0.3 * sg)} ${f1(Math.sin(ba) * len * 0.3 * sg)}`
-      s += `M${f1(ex)} ${f1(ey)}l${f1(Math.cos(a - 0.9) * len * 0.3 * sg)} ${f1(Math.sin(a - 0.9) * len * 0.3 * sg)}`
-    }
-  }
-  return `<path d="${s}" stroke="currentColor" stroke-width=".8" stroke-linecap="round" fill="none" opacity="${op}"/>`
-}
+// ---- signs at the corners (drawn for the left end; the right end gets the mirrored copy); winter has none ----
 
 const SIGN: Record<Season, () => string> = {
-  // A crystal low in the corner and a small one above it, frost needles climbing the edge
-  winter: () => {
-    let needles = ''
-    for (let i = 0; i < 7; i++) needles += `M${2 + i * 1.6} ${ROW_PX}V${f1(ROW_PX - 8 + i * 1.1)}`
-    return `${arms(9, ROW_PX - 8, 7, 3, 0.55)}${arms(21, 5, 3.4, 3, 0.45)}<path d="${needles}" stroke="currentColor" stroke-width=".8" stroke-linecap="round" fill="none" opacity=".35"/>`
-  },
+  // Winter has no sign: snow only (the user: frost fringe and crystals read as clutter and as a thermometer)
+  winter: () => '',
   // A sprig with two leaves and a five-petal blossom
   spring: () => {
     let bloom = ''
@@ -152,6 +120,7 @@ const SIGN: Record<Season, () => string> = {
 }
 
 const corner = (season: Season, mirrored: boolean) => {
+  if (season === 'winter') return ''
   const body = SIGN[season]()
   const inner = mirrored ? `<g transform="translate(${CORNER_PX} 0) scale(-1 1)">${body}</g>` : body
   return wrap(season, CORNER_PX, ROW_PX, inner)

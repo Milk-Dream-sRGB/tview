@@ -30,10 +30,10 @@ test('parseSeasonMode: only the known words', () => {
   expect(parseSeasonMode(undefined)).toBeNull()
 })
 
-test('seasonLayers: every season makes three well-formed images that follow the scheme and stay small', () => {
+test('seasonLayers: every season makes well-formed images (winter only the snow field) that follow the scheme and stay small', () => {
   for (const s of SEASONS) {
     const l = seasonLayers(s, 100)
-    for (const svg of [l.field, l.left, l.right]) {
+    for (const svg of [l.field, l.left, l.right].filter(Boolean)) {
       expect(svg.startsWith('<svg ')).toBe(true)
       expect(svg.endsWith('</svg>')).toBe(true)
       expect(svg).toContain('prefers-color-scheme:dark')
@@ -44,17 +44,22 @@ test('seasonLayers: every season makes three well-formed images that follow the 
   }
 })
 
-test('seasonLayers: the drawing is the same at every redraw, and winter has frost and falling snow', () => {
+test('seasonLayers: the drawing is the same at every redraw; winter is snow only (no frost, no corner signs) and it falls', () => {
   expect(seasonLayers('winter', 120).field).toBe(seasonLayers('winter', 120).field)
   const w = seasonLayers('winter', 120).field
   expect(w).toContain('animateTransform')
-  expect(w).toContain('stroke-width=".8"')
+  expect(w).not.toContain('stroke-width=".8" stroke-linecap="round" opacity')
+  expect(seasonLayers('winter', 120).left).toBe('')
+  expect(seasonLayers('winter', 120).right).toBe('')
+  expect(seasonLayers('spring', 120).left).not.toBe('')
   // summer's glints stay where they are
   expect(seasonLayers('summer', 120).field).not.toContain('animateTransform')
 })
 
-test('seasonLayers: a narrow band still gets a few particles, a wide one not more than fourteen', () => {
+test('seasonLayers: a narrow band still gets a few particles, a wide winter band is snowy but capped, the others stay sparse', () => {
   const count = (svg: string) => (svg.match(/<animateTransform/g) ?? []).length
   expect(count(seasonLayers('winter', 20).field)).toBeGreaterThanOrEqual(2)
-  expect(count(seasonLayers('winter', 400).field)).toBeLessThanOrEqual(14)
+  expect(count(seasonLayers('winter', 620).field)).toBeGreaterThan(25)
+  expect(count(seasonLayers('winter', 2000).field)).toBeLessThanOrEqual(48)
+  expect(count(seasonLayers('spring', 400).field)).toBeLessThanOrEqual(14)
 })
