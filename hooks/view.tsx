@@ -1,7 +1,7 @@
 import type { ClientElements, ElementConstructor, SvgProps } from 'claude-code'
 
 import type { Limit, Tokens } from '../types'
-import { aboutShare, aboutUsd, cacheMsLeft, isWarm, stepCost } from './cost'
+import { aboutShare, aboutUsd, cacheMsLeft, isWarm, resendTokens, stepCost } from './cost'
 import type { CacheState } from './cost'
 import { CACHE_TTL_MS, DOT_GREEN, PALE_ORANGE, PALE_RED, PALE_YELLOW, renewBadge } from './shared'
 import { agentsIcon, writeIcon, cacheIcon, chatIcon, ctxIcon, fiveIcon, inputIcon, outputIcon, readIcon, resetIcon, shortIcon, stepsIcon, turnsIcon, weekIcon } from './icons'
@@ -72,16 +72,13 @@ type Item = { key: string; text: string; color?: string; svg?: string; value?: s
 const DOT_SLOTS = 2
 // 0.54.24: 3 cells for every icon (4 before, 0.54.10): the numbers stood too far from their icons, the limits had it right since 0.54.13
 const ICON = 3
-const boxOf = (_it?: { key?: string; value?: string }) => ICON
 // 0.54.25: a value is followed by one more blank than the plain gap, so a number reads with its own icon and not the next one
 // (a dash between two icons belonged to neither). The two limits keep the plain gap.
 const TRAIL = 1
-// A blank that survives a trim (a non-breaking space does not), so a Button over an icon keeps its width
-const BLANK = '\u2800'
 const trailOf = (key: string, value: string | undefined) => (value && key !== 'five' && key !== 'week' ? TRAIL : 0)
 const withIcon = (key: string, glyphText: string, svg: string, value: string | undefined, alt: string, on: boolean, color?: string, dim?: boolean): Item =>
   on
-    ? { key, text: `${NB.repeat(boxOf({ key, value }))}${value ?? ''}${NB.repeat(trailOf(key, value))}`, color, svg: dim ? dimmed(svg) : svg, value, alt, dim, trail: trailOf(key, value) }
+    ? { key, text: `${NB.repeat(ICON)}${value ?? ''}${NB.repeat(trailOf(key, value))}`, color, svg: dim ? dimmed(svg) : svg, value, alt, dim, trail: trailOf(key, value) }
     : { key, text: glyphText, color, dim }
 // A token item: the number is drawn as long as it is (even gaps), but the item's `text` keeps TOKEN_W cells
 // in reserve, so the fit does not change with the digits (0.54.8: the padding used to be drawn, and the gaps
@@ -113,7 +110,8 @@ export function bandInfo(v: BandInput, svg = false) {
   const ctxValue = c === null ? undefined : c.tokens !== undefined ? fmt(c.tokens) : `${c.percent}%`
   const cacheMs = cacheMsLeft(v.cache, tk?.at, t)
   // What the next request takes: a share of the 5-hour limit, dollars off a subscription
-  const step = c?.tokens !== undefined ? stepCost(v.model, c.tokens, v.cache?.ttl) : null
+  const resend = resendTokens(v.cache, c?.tokens)
+  const step = resend !== undefined ? stepCost(v.model, resend, v.cache?.ttl) : null
   const nextCost = step ? (isWarm(cacheMs, v.model, tk?.model) ? step.warm : step.cold) : null
   const nextText = nextCost === null ? null : f ? aboutShare(nextCost.five) : aboutUsd(nextCost.usd)
   // The last turn's numbers describe a cache that has cooled: they show a dash until the next turn
@@ -169,66 +167,34 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   // The icon in a box of its own; with a value the text follows in the same row
   const icon = (it: Item) => (
     <Box key={it.key} columnGap={0}>
-      <Box width={boxOf(it)} height={1} flexShrink={0}>{Svg && it.svg ? <Svg source={it.svg} alt={it.alt ?? ''} width={16} height={16} /> : null}</Box>
+      <Box width={ICON} height={1} flexShrink={0}>{Svg && it.svg ? <Svg source={it.svg} alt={it.alt ?? ''} width={16} height={16} /> : null}</Box>
       {it.value ? <Text wrap="truncate" color={it.dim ? DIM_TEXT : it.color}>{it.value}</Text> : null}
       {it.trail ? <Box width={it.trail} height={1} flexShrink={0} /> : null}
-    </Box>
-  )
-  // A pressable icon (short, the other chats' marks): the box is as wide as an icon box, and the icon and the Button
-  // are both centred in it, so the native block under the pointer is centred on the icon whatever its own width.
-  // The Button is absolute and comes after the icon, so it lies above it and takes the press over the icon too.
-  const pressable = (it: Item, onPress: () => void) => (
-    <Box key={it.key} width={boxOf(it)} height={1}>
-      <Box position="absolute" top={0} left={0} right={0} height={1} justifyContent="center">
-        {Svg && it.svg ? <Svg source={it.svg} alt={it.alt ?? ''} width={16} height={16} /> : null}
-      </Box>
-      <Box position="absolute" top={0} left={0} right={0} height={1} justifyContent="center">
-        <Button key={it.key} plain label={BLANK} onPress={onPress} />
-      </Box>
-    </Box>
-  )
-  // The icon is the button, the value stands after it as plain text: the same centred press zone as `short`
-  const pressableValue = (it: Item, onPress: () => void) => (
-    <Box key={it.key} columnGap={0}>
-      {pressable(it, onPress)}
-      {it.value ? <Text wrap="truncate" color={it.dim ? DIM_TEXT : it.color}>{it.value}</Text> : null}
-      {it.trail ? <Box width={it.trail} height={1} flexShrink={0} /> : null}
-    </Box>
-  )
-  // An item that keeps its value on screen and takes the press over all of it: a transparent Button lies over the whole box
-  const overValue = (it: Item, onPress: () => void) => (
-    <Box key={it.key} height={1}>
-      {plain({ ...it, key: `${it.key}v` })}
-      <Box position="absolute" top={0} left={0} right={0} height={1}>
-        <Button key={it.key} plain label={BLANK} onPress={onPress} />
-      </Box>
     </Box>
   )
   const plain = (it: Item) => (it.svg && Svg ? icon(it) : <Text key={it.key} wrap="truncate" color={it.dim ? DIM_TEXT : it.color}>{it.text}</Text>)
-  const vector = (it: Item) => Boolean(it.svg && Svg)
+  // A pressable item (5h, context, short, the other chats' marks) is one Button around the item as it is drawn
+  // (0.57.0). With the icon it is a card (engine 2.1.345): the app grows its own press zone around the card, so
+  // icon and value are pressed and lit together, and nothing lies over the icon. Without `Svg` the glyph text is
+  // the Button's one child and is drawn in its place, colour kept. The label names the control.
+  const press = (it: Item, key: string, onPress: () => void) => (
+    <Button key={key} plain label={Svg && it.svg ? (it.alt ?? it.key) : it.text} onPress={onPress}>
+      {Svg && it.svg ? icon({ ...it, key: `${key}c` }) : <Text color={it.dim ? DIM_TEXT : it.color}>{it.text}</Text>}
+    </Button>
+  )
   // Gaps and the free places for dots are empty boxes: spaces in a text could be trimmed
   const node = (it: Item) =>
     isSep(it) || it.pad ? <Box key={it.key} width={[...it.text].length} height={1} />
-    : it.key === 'short' ? (vector(it) ? pressable(it, act.toggleShort) :<Button key="short" plain label={it.text} onPress={act.toggleShort} />)
-    : it.key === 'five' ? (vector(it) ? pressableValue(it, act.refresh) : overValue(it, act.refresh))
+    : it.key === 'short' ? press(it, 'short', act.toggleShort)
+    : it.key === 'five' ? press(it, 'five', act.refresh)
+    : it.key === 'ctx' ? press(it, 'ctx', act.openPane)
+    : it.link ? press(it, `go${it.key}`, () => act.open(it.link as string))
     : it.key === 'next' ? (
       <Box key="next" width={[...it.text].length} height={1} flexShrink={0}>
         <Text color={DIM_TEXT}>{it.value}</Text>
       </Box>
     )
-    : it.key === 'ctx' ? (vector(it) ? pressableValue(it, act.openPane) : overValue(it, act.openPane))
-    : it.link && vector(it) ? pressable({ ...it, key: `go${it.key}` }, () => act.open(it.link as string))
-    : it.link
-      ? (
-        // The coloured dot is plain text; a transparent Button lies over it and takes the click
-        <Box key={it.key} width={1} height={1}>
-          <Text color={it.color}>{it.text}</Text>
-          <Box position="absolute" top={0} left={0} width={1} height={1}>
-            <Button key={`go${it.key}`} plain label={NB} onPress={() => act.open(it.link as string)} />
-          </Box>
-        </Box>
-      )
-      : plain(it)
+    : plain(it)
 
   return (
     <Box width={width} height={1} marginLeft={MARGIN / 2}>

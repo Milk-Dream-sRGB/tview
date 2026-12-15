@@ -10,7 +10,7 @@ import { helpText } from './help'
 import { plural } from './words'
 import { bandInfo, renderBand } from './view'
 import { renderCard } from './card'
-import { cacheMsLeft, isWarm } from './cost'
+import { cacheMsLeft, isWarm, resendTokens } from './cost'
 import { renderPane } from './pane'
 
 // The only module the mod names, so it is the only place that registers hooks and the only one that
@@ -330,9 +330,10 @@ async function renewLeft($: EngineInterface) {
   return day === null ? null : renewDaysLeft(day, (await read($, now)) || Date.now())
 }
 
-// The engine's own word on the prompt cache: when it ends and how long it lives. Nothing before the first response.
-async function keepCache($: EngineInterface, c: { expiresAt?: number; ttl: '5m' | '1h' } | undefined) {
-  if (c) await update($, cache, () => ({ expiresAt: c.expiresAt, ttl: c.ttl }))
+// The engine's own word on the prompt cache: when it ends, how long it lives, what a cold request writes anew
+// and why the latest miss happened. Nothing before the first response.
+async function keepCache($: EngineInterface, c: { expiresAt?: number; ttl: '5m' | '1h'; recacheTokens?: number; lastMissCauses?: string[] } | undefined) {
+  if (c) await update($, cache, () => ({ expiresAt: c.expiresAt, ttl: c.ttl, recache: c.recacheTokens, miss: c.lastMissCauses }))
 }
 
 export const register: Register = on => {
@@ -399,6 +400,8 @@ export const register: Register = on => {
     // window is counted again once the transcript has been replaced.
     const recount = () => seedContext($, false).then(() => guarded($, 'stats', () => persist($))).catch(() => undefined)
     void update($, ctx, () => null).catch(() => undefined)
+    // The engine's count of what a cold request writes is of the old window too; it comes back with the next response
+    void update($, cache, c => (c ? { ...c, recache: undefined } : c)).catch(() => undefined)
     for (const ms of [2_000, 8_000, 25_000]) $.clock.after(ms, () => void recount())
     return r
     // If the hook itself fails, the compaction goes on as it was
@@ -489,10 +492,13 @@ export const register: Register = on => {
     const msLeft = cacheMsLeft(state, last?.at, t)
     const list = await $.agent.list().catch(() => [])
     const ui = $.ui.resolve(e)
+    const c = await read($, ctx)
     return renderPane({ ...ui, Svg: 'Svg' in ui ? ui.Svg : undefined } as never, {
       model,
-      tokens: (await read($, ctx))?.tokens ?? null,
-      ctxPercent: (await read($, ctx))?.percent ?? 0,
+      tokens: c?.tokens ?? null,
+      resend: resendTokens(state, c?.tokens) ?? null,
+      miss: state?.miss ?? null,
+      ctxPercent: c?.percent ?? 0,
       ttl: state?.ttl ?? '1h',
       warmMinutes: isWarm(msLeft, model, last?.model) ? Math.ceil((msLeft as number) / 60_000) : null,
       five: (await read($, five))?.percent ?? null,

@@ -63,6 +63,10 @@ test('band: the context opens the pane, and the price of the next request stands
   expect(calls).toEqual(['pane'])
   expect(shown(draw({ model: 'claude-sonnet-5-5', cache: { expiresAt: T - MIN, ttl: '1h' } }))).toContain('≈2%')
   expect(shown(draw({ model: 'claude-sonnet-5-5', cache: { expiresAt: T + MIN, ttl: '1h' } }))).toContain('<0.1%')
+  // the engine's own count of what a cold request writes wins over the context's size: 50k x $4/M = $0.20, about 1%
+  expect(shown(draw({ model: 'claude-sonnet-5-5', cache: { expiresAt: T - MIN, ttl: '1h', recache: 50_000 } }))).toContain('≈0.9%')
+  // after a restart the engine gives no end: the last turn (10 minutes ago) keeps the cache warm
+  expect(shown(draw({ model: 'claude-sonnet-5-5', cache: { ttl: '1h' } }))).toContain('<0.1%')
   expect(shown(draw()).some(s => s.startsWith('≈'))).toBe(false)
   // the figure has a box of its own with room to spare, so it is never cut
   const cold = draw({ model: 'claude-sonnet-5-5', cache: { expiresAt: T - MIN, ttl: '1h' } })
@@ -183,8 +187,15 @@ test('band: with Svg the icons are drawn as vectors and the presses are kept', (
     expect(String(s.props.source)).toContain('<svg')
     expect(String(s.props.alt).length > 0 || /M8 2v12/.test(String(s.props.source))).toBe(true)
   }
-  // the number is plain text now, the Button over it holds blanks only
+  // a pressed item is one Button around its icon and value (a card): nothing lies over the icon
   expect(shown(tree)).toContain('25%')
+  const five = button(tree, 'five')
+  expect(all(five).some(n => n.type === 'Svg')).toBe(true)
+  expect(all(five).filter(n => n.type === 'Text').map(textOf)).toEqual(['25%'])
+  expect(five?.props.label).toBe('5-hour limit')
+  expect(all(button(tree, 'ctx')).filter(n => n.type === 'Text').map(textOf)).toEqual(['106k'])
+  // no empty Button laid over an icon any more: each one holds what it presses
+  expect(buttons(tree).every(b => b.props.children !== undefined)).toBe(true)
   expect(shown(tree)).toContain('62%')
   // the countdown and the cache timer have no digits any more
   expect(shown(tree).some(t => /^[↺△]/.test(t))).toBe(false)

@@ -3,7 +3,9 @@
 
 import { CACHE_TTL_MS } from './shared'
 
-export type CacheState = { expiresAt?: number; ttl: '5m' | '1h' }
+// What the engine says of the prompt cache (`promptCache`): when it ends, how long it lives, how many tokens a cold
+// request writes anew (`recache`, the engine's `recacheTokens`) and why the latest miss happened (`miss`)
+export type CacheState = { expiresAt?: number; ttl: '5m' | '1h'; recache?: number; miss?: string[] }
 
 // US dollars per million tokens of input and of cache reads, by model id (API list prices, December 2026)
 type Price = { name: string; input: number; read: number }
@@ -39,9 +41,14 @@ const WEEK_TO_FIVE = 7
 const READ_WEIGHT = 0.3
 
 // `five` and `week` in percent of the limit, `usd` at API prices
-export type Cost = { usd: number; five: number; week: number }
+type Cost = { usd: number; five: number; week: number }
 
 const cost = (usd: number, weighted: number): Cost => ({ usd, five: weighted / USD_PER_FIVE_PERCENT, week: weighted / USD_PER_FIVE_PERCENT / WEEK_TO_FIVE })
+
+// The tokens the next request sends again: the engine's own count where it gave one, else the context's size.
+// The engine drops its count from a compaction to the next response, and so does the band (`session.compact`).
+export const resendTokens = (cache: CacheState | null | undefined, ctxTokens: number | undefined) =>
+  cache?.recache !== undefined && cache.recache > 0 ? cache.recache : ctxTokens
 
 // Both prices of the next request: read from a warm cache, or written anew into a cold one
 export function stepCost(model: string | null | undefined, tokens: number, ttl: '5m' | '1h' = '1h'): { warm: Cost; cold: Cost } | null {
@@ -52,10 +59,11 @@ export function stepCost(model: string | null | undefined, tokens: number, ttl: 
   return { warm: cost(read, read * READ_WEIGHT), cold: cost(write, write) }
 }
 
-// Time left to the cache: what the engine says, and until it has said anything, an hour from the last turn.
-// Null when there is neither.
+// Time left to the cache: when the engine says it ends, else an hour from the last turn. A record with no end
+// is no word on it: after an app restart the engine has made no request yet and gives none, and reading
+// that as cold showed a warm cache as cooled (0.57.0). Null when there is neither.
 export function cacheMsLeft(cache: CacheState | null | undefined, lastTurnAt: number | undefined, now: number): number | null {
-  if (cache) return cache.expiresAt === undefined ? 0 : cache.expiresAt - now
+  if (cache?.expiresAt !== undefined) return cache.expiresAt - now
   return lastTurnAt === undefined ? null : CACHE_TTL_MS - (now - lastTurnAt)
 }
 

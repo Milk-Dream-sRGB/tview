@@ -30,7 +30,7 @@ const RU = (brief: string): Text => ({
       ['Точка в углу недельного значка', 'Продление подписки (дату задаёт /tview renew). Бледно-зелёная, за неделю до продления жёлтая, за два дня красная. Пока отладка, бледно-зелёная точка видна всегда.'],
     ]],
     ['Кнопки', [
-      ['Спидометр', 'Нажатие на значок контекста открывает боковую панель: цена следующего запроса и агенты чата.'],
+      ['Спидометр', 'Нажатие на значок контекста открывает боковую панель: цена следующего запроса, почему кеш промахнулся в последний раз, и агенты чата.'],
       ['Две строки', 'Это short. Нажмите, и к следующему вашему сообщению мод незаметно добавит короткую просьбу отвечать по делу (яркая вторая строка с точкой значит включено). После отправки выключается сам, повторное нажатие отменяет.'],
       ['Что добавляется', brief],
       ['Квадрат на квадрате', 'Нажатие открывает этот чат (значки объяснены ниже).'],
@@ -71,7 +71,7 @@ const EN = (brief: string): Text => ({
       ['Dot on the weekly icon', 'The subscription renewal (set the day with /tview renew). Pale green, yellow a week before, red two days before. While tuning, a pale green dot is always shown.'],
     ]],
     ['Buttons', [
-      ['Gauge', 'Pressing the context icon opens a side pane: the price of the next request and the agents of the chat.'],
+      ['Gauge', 'Pressing the context icon opens a side pane: the price of the next request, why the cache last missed, and the agents of the chat.'],
       ['Two lines', 'This is short. Press it, and the mod quietly adds a short ask to answer to the point to your next message (a bright second line with a dot means on). It turns itself off after sending; pressing again cancels.'],
       ['What is added', brief],
       ['Square over a square', 'Pressing it opens that chat (the icons are explained below).'],
