@@ -4,6 +4,7 @@ import type { Limit, Tokens } from '../types'
 import { aboutShare, aboutUsd, cacheMsLeft, isWarm, resendTokens, stepCost } from './cost'
 import type { CacheState } from './cost'
 import { CACHE_TTL_MS, DOT_GREEN, PALE_ORANGE, PALE_RED, PALE_YELLOW, renewBadge } from './shared'
+import type { ShortMode } from './shared'
 import { agentsIcon, writeIcon, cacheIcon, chatIcon, ctxIcon, fiveIcon, inputIcon, outputIcon, readIcon, resetIcon, shortIcon, stepsIcon, turnsIcon, weekIcon } from './icons'
 import { NB, GAP, SEP_W, isSep, cacheLeft as cacheText, fitRow, fmt, chatCounts, pie, resetLeft, slot } from './layout'
 
@@ -17,7 +18,7 @@ export type BandInput = {
   week: Limit | null
   ctx: { percent: number; tokens?: number } | null
   tokens: Tokens | null
-  armed: boolean
+  short: ShortMode
   images: number | null
   turns: number | null
   agents: number
@@ -58,6 +59,10 @@ const NEXT_SPARE = 2
 // Margin against a band that is narrower than it reports
 const MARGIN = 2
 
+
+// The short button's glyph without Svg, and what it is called
+const SHORT_GLYPH: Record<ShortMode, string> = { off: '✧', once: '✦', always: '✸' }
+const SHORT_ALT: Record<ShortMode, string> = { off: 'Short answer: off', once: 'Short answer: next message', always: 'Short answer: every message' }
 
 // Items that are shown quieter: a mid grey that reads on the light and the dark panel alike
 const DIM_TEXT = '#8e8e8e'
@@ -123,7 +128,7 @@ export function bandInfo(v: BandInput, svg = false) {
     ...(f && fiveText ? [withIcon('five', `${pie(f.percent)}${NB}${fiveText}`, fiveIcon(f.percent, alert(f.percent)), fiveText, '5-hour limit', svg, alert(f.percent))] : []),
     ...(resetMs !== null ? [withIcon('reset', `↺${NB}${resetLeft(resetMs)}`, resetIcon(resetMs), undefined, 'Time to the 5-hour reset', svg)] : []),
     sep('sep1'),
-    withIcon('short', `${v.armed ? '✦' : '✧'}${NB}short`, shortIcon(v.armed), undefined, v.armed ? 'Short answer: on' : 'Short answer: off', svg),
+    withIcon('short', `${SHORT_GLYPH[v.short]}${NB}short`, shortIcon(v.short), undefined, SHORT_ALT[v.short], svg),
   ]
 
   // Middle, in the true centre: context, turns, the share of the limit of an expensive turn, the cache timer, agents

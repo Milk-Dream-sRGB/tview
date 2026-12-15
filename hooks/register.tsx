@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Limit, Saved } from '../types'
-import { BRIEF_PROMPT, CACHE_TTL_MS, openCommand, parseRenew, renewDaysLeft, renewText } from './shared'
+import { BRIEF_PROMPT, CACHE_TTL_MS, keepActive, nextShort, openCommand, parseRenew, renewDaysLeft, renewText, withId } from './shared'
 import type { Lang } from './shared'
 import { DAY_MS, applyMessage, applyTurn, dateKey, digest, digestText, emptyChat, emptyDay, planWindows, rangeDays, winStep } from './stats'
 import type { ChatRec, Dataset, DayChat, WinRec } from './stats'
@@ -35,7 +35,10 @@ const watched = atom({ plugin: 'tview', key: 'watched' } as const, null)
 // kept in the store as `renew:day`, shared by all chats
 const renewDay = atom({ plugin: 'tview', key: 'renewDay' } as const, null)
 const trouble = atom({ plugin: 'tview', key: 'trouble' } as const, {})
-const brief = atom({ plugin: 'tview', key: 'brief' } as const, false)
+// The short button: off, the next message, every message. `always` is kept in the store for every chat
+const shortMode = atom({ plugin: 'tview', key: 'shortMode' } as const, 'off')
+// What the session has cost so far at API prices, as the engine sums it (`cost.usd`)
+const spent = atom({ plugin: 'tview', key: 'spent' } as const, null)
 const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
 const PANE = 'tview'
 // Requests of a running turn that began with the 5-hour limit used up, by agent and turn id
@@ -148,11 +151,24 @@ async function seedContext($: EngineInterface, clear: boolean) {
   if (figure || clear) await update($, ctx, () => figure)
 }
 
-// Subagents of this chat that are still running. Spawn adds one, the agent's own turn.complete removes
-// it; the list is also checked against the engine's, in case a finish was missed (a killed agent).
+// Agents of this chat at work. The start of an agent's turn adds it (a spawn, a message that wakes it, a fork, a
+// teammate's turn), its turn.complete removes it; the list is also checked against the engine's, in case a finish
+// was missed (a killed agent).
 async function syncAgents($: EngineInterface) {
-  const running = new Set((await $.agent.list()).filter(a => a.status === 'running').map(a => a.id))
-  await update($, agents, ids => ids.filter(id => running.has(id)))
+  const list = await $.agent.list()
+  await update($, agents, ids => keepActive(ids, list))
+}
+
+// `always` is shared by all chats through the store; the other two belong to the chat
+async function syncShort($: EngineInterface) {
+  const always = (await $.store.get('short:always')) === true
+  await update($, shortMode, m => (always ? 'always' : m === 'always' ? 'off' : m))
+}
+
+async function pressShort($: EngineInterface) {
+  const m = nextShort(await read($, shortMode))
+  await update($, shortMode, () => m)
+  if (m !== 'once') await $.store.set('short:always', m === 'always')
 }
 
 // The app knows when each chat last did something, which is also when its cache was last refreshed. The
@@ -347,6 +363,7 @@ export const register: Register = on => {
     $.clock.every(60_000, () => {
       tick(() => update($, now, () => Date.now()))
       tick(() => $.store.get('renew:day').then(d => update($, renewDay, () => (typeof d === 'number' ? d : null))))
+      tick(() => syncShort($))
       tick(() => read($, agents).then(running => (running.length > 0 ? syncAgents($) : undefined)))
       // A refresh that failed (a fresh chat may not be ready for the app's calls yet) tries again at once
       // instead of waiting for the two-minute round
@@ -354,7 +371,11 @@ export const register: Register = on => {
     })
     $.clock.every(120_000, () => tick(() => refreshOthers($)))
     await statSetup($)
-    await $.session.usage().then(u => keepCache($, u.promptCache)).catch(() => undefined)
+    await $.session.usage().then(async u => {
+      await keepCache($, u.promptCache)
+      if (u.cost) await update($, spent, () => u.cost?.usd ?? null)
+    }).catch(() => undefined)
+    await syncShort($).catch(() => undefined)
     const savedDay = await $.store.get('renew:day')
     await update($, renewDay, () => (typeof savedDay === 'number' ? savedDay : null))
     // No read of the whole chat: the prompts so far come from a cheap counter, the images start at 0 and grow as they are sent
@@ -380,6 +401,7 @@ export const register: Register = on => {
     // the compaction hook or the saved record has the better figure, a dash would only erase it
     if (e.context.percent !== undefined) await update($, ctx, () => ({ percent: e.context.percent as number, tokens: e.context.tokens }))
     await keepCache($, e.promptCache)
+    if (e.cost) await update($, spent, () => e.cost?.usd ?? null)
     await guarded($, 'stats', () => statMeasure($, e.rateLimits))
     const f = toLimit(e.rateLimits.find(r => r.kind === 'five_hour'))
     const w = toLimit(e.rateLimits.find(r => r.kind === 'seven_day'))
@@ -407,12 +429,12 @@ export const register: Register = on => {
     // If the hook itself fails, the compaction goes on as it was
   }).catch((_$, e, next) => next(e))
 
-  on('agent.spawn', async ($, e, next) => {
-    const r = await next(e)
-    // The agent is already running; a failure to note it must not lose its result
-    if (r.agentId) await update($, agents, ids => [...ids, r.agentId as string]).catch(() => undefined)
-    return r
-    // If the hook itself fails, the spawn goes on as it was (`next(e)` replays, nothing runs twice)
+  // Each run of an agent's loop is a turn of its own, whatever started it: the spawn, a message that wakes it
+  // (it gets no new spawn), a forked skill, a teammate. 0.58.0: before, only a spawn was counted.
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId) await update($, agents, ids => withId(ids, e.agentId as string)).catch(() => undefined)
+    return next(e)
+    // If the hook itself fails, the turn goes on as it was
   }).catch((_$, e, next) => next(e))
 
   // Requests of a turn: each step is one request to the model, and the turn's token numbers are summed over
@@ -466,8 +488,10 @@ export const register: Register = on => {
       })
     }
 
-    if (!(await read($, brief))) return next(e)
-    await update($, brief, () => false)
+    // The short prompt goes with what the person typed, not with a delivery or an empty continuation
+    const mode = await read($, shortMode)
+    if (mode === 'off' || e.isMeta || !e.text.trim()) return next(e)
+    if (mode === 'once') await update($, shortMode, () => 'off')
     return next({ ...e, context: [...(e.context ?? []), BRIEF_PROMPT] })
     // If the hook itself fails, the prompt goes out as typed
   }).catch((_$, e, next) => next(e))
@@ -499,6 +523,7 @@ export const register: Register = on => {
       resend: resendTokens(state, c?.tokens) ?? null,
       miss: state?.miss ?? null,
       ctxPercent: c?.percent ?? 0,
+      spent: await read($, spent),
       ttl: state?.ttl ?? '1h',
       warmMinutes: isWarm(msLeft, model, last?.model) ? Math.ceil((msLeft as number) / 60_000) : null,
       five: (await read($, five))?.percent ?? null,
@@ -519,7 +544,7 @@ export const register: Register = on => {
       week: await read($, week),
       ctx: await read($, ctx),
       tokens: await read($, tokens),
-      armed: await read($, brief),
+      short: await read($, shortMode),
       images: await read($, images),
       turns: await read($, turns),
       agents: (await read($, agents)).length,
@@ -532,7 +557,7 @@ export const register: Register = on => {
     const info = bandInfo(data, 'Svg' in ui && ui.Svg !== undefined)
     lastBand = `columns ${e.props.bodyColumns}, fits ${info.fits}, shown: ${[...info.left, ...info.middle, ...info.right].map(i => i.key).join(',')}`
     const band = renderBand({ ...ui, Svg: 'Svg' in ui ? ui.Svg : undefined } as never, data, {
-      toggleShort: () => void update($, brief, v => !v),
+      toggleShort: () => void pressShort($).catch(() => undefined),
       // The limits are shared by all chats: pressing one takes the last reading any chat saved
       refresh: () => void restoreLimits($).catch(() => undefined),
       openPane: () => void guarded($, 'open', () => $.ui.open({ id: PANE, title: 'tview' })),

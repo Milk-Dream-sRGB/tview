@@ -34,9 +34,9 @@ Vector icons of one family (16 px grid, 1.5 px stroke, the unfilled part at 28%)
 | <img src="icons/requests.svg" width="20" height="20"> Upside-down stack, `17` | `⋯` | Requests to the model the last turn made, right after the cache write. Each tool call is a request, and each one reads the whole context again: this is why a turn can read many times the context. |
 | <img src="icons/input.svg" width="20" height="20"> Dot at the bottom, `62` | `↑` | New input tokens, not from the cache. Normally a few per request, so it shows only from 50 a turn (odd behaviour, a possible cache miss). |
 | <img src="icons/output.svg" width="20" height="20"> Dot at the top, `18k` | `↓` | Generated tokens. |
-| <img src="icons/short.svg" width="20" height="20"> Two lines | `✧` / `✦` | The `short` button: off, both lines are faint; on, the second one is bright and ends in a dot. |
+| <img src="icons/short.svg" width="20" height="20"> Two lines | `✧` / `✦` / `✸` | The `short` button: off, both lines are faint; on for the next message, the second line is bright and ends in a dot; on for every message, a dot on each line. |
 | <img src="icons/turns.svg" width="20" height="20"> Stack, `7/2` | `≡` | How many turns the chat has: your messages with text, without the tool results. When the chat has images the number goes with a slash: `7/2`, the number after the slash being the images (pasted ones and screenshots from tool results). Images are counted as you attach them. |
-| <img src="icons/agents.svg" width="20" height="20"> Orbit with dots, `2` | `◈` | How many subagents of this chat are running now (up to four dots on the orbit). Appears right of the stack only while there are some, then goes away. A narrow window drops it last. |
+| <img src="icons/agents.svg" width="20" height="20"> Orbit with dots, `2` | `◈` | How many agents of this chat are at work now: running, about to start or waiting on work of their own, a subagent woken again by a message and a teammate during its turn included (up to four dots on the orbit). Appears right of the stack only while there are some, then goes away. A narrow window drops it last. |
 | <img src="icons/week.svg" width="20" height="20"> Seven segments, `◑` | `◑` | The weekly limit, on the right: one segment per day of the week, filled smoothly by the percent. The number (`85%`) is always shown. |
 | <img src="icons/week-renewal.svg" width="20" height="20"> A dot in the corner of the weekly icon | | The subscription renewal (set it with `/tview renew`). Pale green by default, yellow from a week before, red from two days before. While the feature is being tuned the green dot is always shown (`RENEW_ALWAYS` in `hooks/shared.ts`). |
 | <img src="icons/chat.svg" width="20" height="20"> Square over a square | `●` | Another chat (see below), coloured by its cache. |
@@ -47,7 +47,7 @@ Numbers: `k` is thousands, `M` is millions. Tokens are summed over the whole las
 
 The grey `≈` figure beside the context is what the next request takes of the 5-hour limit just to send the chat again: little while the cache is warm, much more once it has cooled or after a change of model. The answer, new text and every further request of the turn come on top. The size sent is the engine's own count of what a cold request writes into the cache again (the context's size until the engine has given it, and from a compaction to the next response). It is an estimate fitted on a Pro plan (Anthropic does not publish how the limits count), good to about one and a half times; off a subscription it shows dollars at API prices.
 
-Pressing the context icon opens a side pane: that price with the share of the week and the dollars, why the cache missed the last time it did (the model changed, the hour ran out, the chat was compacted, and so on, as the engine names it), and the agents of the chat with their model, tokens and cost. Bars show the context, the life of the cache and, for each limit, what is used (grey), what the request adds and, in orange, what it would add on a cooled cache.
+Pressing the context icon opens a side pane: that price with the share of the week and the dollars, why the cache missed the last time it did (the model changed, the hour ran out, the chat was compacted, and so on, as the engine names it), what the whole chat has cost so far at API prices (the engine's own sum), and the agents of the chat with their model, tokens and cost. Bars show the context, the life of the cache and, for each limit, what is used (grey), what the request adds and, in orange, what it would add on a cooled cache.
 
 ## Statistics
 
@@ -75,9 +75,13 @@ A chat's price in percent of the limit is an **estimate**: the chat's work token
 
 One icon (a square over a square) left of the weekly limit for every other chat where the app saw activity within the last hour (the time comes from the app's chat list), the freshest on the left. The colour of the icon follows the cache timer's borders: pale green above 15 minutes, yellow from 5 to 15, red under 5. When the cache is cold (an hour without activity) the icon disappears. The icon itself is a button: pressing it makes the mod open that chat's link (`open claude://…` on macOS, `cmd /c start` on Windows) and the app switches to it. The list refreshes every two minutes and after each turn of this chat. The app does not let anything be drawn above the panel itself, so the icons stand in the panel's row and add no height.
 
+## Effort and price
+
+The price of a token does not depend on effort. Effort changes how much the model thinks and how many requests a turn makes, and every request reads the whole context again. On the author's chats (September to December 2026, at API prices) a Sonnet turn on high cost 1.6 to 1.8 times as much as on medium, and low a little less than medium; an Opus turn on high cost 1.1 to 1.25 times as much as on medium; xhigh and max had too little data. Switching effort in the middle of a chat kept the cache in 12 cases out of 12, while a model switch writes the whole context again. Hard tasks go to high more often, so part of the difference is the task itself. `/tview help` has the same in short.
+
 ## The short button
 
-The two-lines icon in the middle group, set apart from the numbers by a wider gap, with the stack counter right beside it: switch it on (a bright second line with a dot means on; the glyph `✦` in the terminal) and the mod quietly adds a short «answer to the point» prompt to your next message. After sending, the button turns itself off; pressing it again cancels. The prompt's text is `BRIEF_PROMPT` in `hooks/shared.ts`. To remove the feature, delete `BRIEF_PROMPT`, the `brief` atom, the `short` part of the `prompt.submit` hook and the button.
+The two-lines icon in the left group. Presses go round: the first turns it on for the next message (a dot on the second line; `✦` in the terminal), the second for every message in every chat (a dot on each line; `✸`), the third turns it off. While it is on, the mod quietly adds a short «answer briefly and to the point» prompt to what you type (about 110 tokens). It rides in your message, not the system prompt, so the cache is kept. A message for one turns it off after sending. The prompt's text is `BRIEF_PROMPT` in `hooks/shared.ts`. To remove the feature, delete `BRIEF_PROMPT`, the `shortMode` atom, its part of the `prompt.submit` hook and the button.
 
 ## Saving
 
@@ -163,7 +167,7 @@ Hooks and everything that talks to the engine (`$`) live in one file; the rest i
 - `types/index.d.ts` — the state types.
 - Whatever the engine draws in this place by itself (for example a mascot) stays above the band.
 - Limits are shared by all chats through one saved reading (written after each turn). A chat takes it when it opens and when you press the 5-hour limit; nothing polls it.
-- Data sources: `session.measure` (limits and context), `turn.complete` (a turn's tokens), `agent.spawn` and a subagent's `turn.complete` (the `◈` icon), a timer every minute (countdowns and the agent list check), the app's chat list every two minutes (the dots).
+- Data sources: `session.measure` (limits and context), `turn.complete` (a turn's tokens), an agent's `turn.start` and `turn.complete` (the `◈` icon), a timer every minute (countdowns and the agent list check), the app's chat list every two minutes (the dots).
 - Drawn in `AbovePrompt` as three groups: left, middle (in the true centre) and right. Left: 5h limit, reset, a gap, `short`. Middle: context, turns, the snowflake, agents. Right: cache read and write, input, output, a gap, the other chats' places (two always kept), a gap, the weekly limit. The width is taken from the band's real width.
 - Narrow window guard: if the two groups do not fit, the excess is removed whole, not cut with an ellipsis. Order: new input, requests, output, cache write, cache read, stack, `short`, snowflake, orbit, the `≈` figure, context. The limits, the dots and the weekly limit always stay.
 

@@ -16,7 +16,7 @@ const input = (over: Partial<BandInput> = {}): BandInput => ({
   week: { percent: 62 },
   ctx: { percent: 11, tokens: 106_000 },
   tokens: { read: 825_000, written: 10_000, fresh: 4, output: 5_000, at: T - 10 * MIN, steps: 17 },
-  armed: false,
+  short: 'off',
   images: 19,
   turns: 68,
   agents: 0,
@@ -77,7 +77,8 @@ test('band: the context opens the pane, and the price of the next request stands
 
 test('band: the short button shows its state, and pressing runs the actions', () => {
   expect(button(draw(), 'short')?.props.label).toBe('✧ short')
-  expect(button(draw({ armed: true }), 'short')?.props.label).toBe('✦ short')
+  expect(button(draw({ short: 'once' }), 'short')?.props.label).toBe('✦ short')
+  expect(button(draw({ short: 'always' }), 'short')?.props.label).toBe('✸ short')
   calls.length = 0
   ;(button(draw(), 'short')?.props.onPress as () => void)()
   expect(calls).toEqual(['short'])

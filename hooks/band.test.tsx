@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import type { TestBody } from 'claude-code/testing'
 
 // The band drawn by the engine's own surfaces: their element tables check the tree, so a pressable item made
 // as a card (a Button around the icon and its value, engine 2.1.345) is refused here if a surface cannot draw it.
@@ -25,14 +26,11 @@ const SEEDED: Record<string, unknown> = {
   others: [{ at: Date.now(), link: 'claude://claude.ai/epitaxy/local_test' }],
 }
 
-test('the band draws on the desktop and the terminal, and its buttons press', async ($, on) => {
-  // Nothing sits beneath the plugin: these hooks stand for the engine
-  // What the engine draws in the place by itself: nothing here, an empty row
-  on('ui.render', ($, e) => {
-    const { Box } = $.ui.resolve(e)
-    return <Box />
-  })
-  // The plugin's state, kept here as the engine keeps it: a value and a version per key
+type On = Parameters<TestBody>[1]
+
+// Nothing sits beneath the plugin: these hooks stand for the engine. The plugin's state is kept here as the
+// engine keeps it, a value and a version per key (the test `$` has no `state` of its own to seed).
+function engine(on: On) {
   const kept = new Map<string, { value: unknown; version: number }>(Object.entries(SEEDED).map(([k, value]) => [k, { value, version: 1 }]))
   on('state.get', (_, e) => ({ value: kept.get((e as { key: string }).key) ?? { value: undefined, version: 0 } }))
   on('state.set', (_, e) => {
@@ -41,9 +39,19 @@ test('the band draws on the desktop and the terminal, and its buttons press', as
     kept.set(key, { value, version })
     return { value: { isSet: true, version } }
   })
+  // What the engine draws in the place by itself: nothing here, an empty row
+  on('ui.render', ($, e) => {
+    const { Box } = $.ui.resolve(e)
+    return <Box />
+  })
   on('session.model', () => ({ value: 'claude-sonnet-5-5' }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  return kept
+}
 
+test('the band draws on the desktop and the terminal, and its buttons press', async ($, on) => {
+  engine(on)
   for (const surface of ['desktop', 'terminal'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
     expect(await ui.drawn()).toBeDefined()
@@ -52,9 +60,38 @@ test('the band draws on the desktop and the terminal, and its buttons press', as
     // on the desktop the pressed items are cards: the vector icon lies inside the Button
     if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).length).toBeGreaterThan(5)
     // a press lands on the Button that holds the icon and its value
-    expect(await ui.press({ key: 'short' })).toBeDefined()
     expect(await ui.press({ key: 'ctx' })).toBeDefined()
     expect(await ui.press({ key: 'five' })).toBeDefined()
     await ui.unmount()
   }
+})
+
+test('short goes round: the next message, every message, off', async ($, on) => {
+  const kept = engine(on)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const label = async () => String((await ui.find({ key: 'short' }))?.props.label)
+  expect(await label()).toBe('Short answer: off')
+  await ui.press({ key: 'short' })
+  // the stand-in state above does not redraw the band, so the state is read, not the label
+  expect(kept.get('shortMode')?.value).toBe('once')
+  await ui.press({ key: 'short' })
+  expect(kept.get('shortMode')?.value).toBe('always')
+  await ui.press({ key: 'short' })
+  expect(kept.get('shortMode')?.value).toBe('off')
+  await ui.unmount()
+})
+
+test('an agent counts from the start of each of its turns, a woken one too', async ($, on) => {
+  const kept = engine(on)
+  // a turn of an agent that no spawn announced (a message woke it): it is counted all the same, once
+  await $.turn.start({ text: '', turnId: 't1', agentId: 'a1' })
+  await $.turn.start({ text: '', turnId: 't2', agentId: 'a1' })
+  await $.turn.start({ text: '', turnId: 't3', agentId: 'a2' })
+  // the main loop's own turn is no agent
+  await $.turn.start({ text: 'hi', turnId: 't4' })
+  expect(kept.get('agents')?.value).toEqual(['a1', 'a2'])
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  // the orbit's value: nothing else on this band reads 2
+  expect((await ui.findAll({ type: 'Text' })).map(t => t.text)).toContain('2')
+  await ui.unmount()
 })

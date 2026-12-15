@@ -6,14 +6,31 @@ export type Lang = 'ru' | 'en'
 // 1h on a Claude subscription within limits; set to 5 * 60 * 1000 for an API key
 export const CACHE_TTL_MS = 60 * 60 * 1000
 
-// One-shot: attached to the next prompt only when the "short" toggle is on.
-// To remove the feature, delete BRIEF_PROMPT, the `brief` atom, the prompt.submit hook and the button.
+// Attached to a prompt as hidden context while `short` is on: to the next one (`once`) or to every one (`always`).
+// It rides in the person's message, not the system prompt, so the cache is kept; about 110 tokens a use.
+// To remove the feature, delete BRIEF_PROMPT, the `shortMode` atom, its part of prompt.submit and the button.
 export const BRIEF_PROMPT = [
-  'Answer only to the point.',
-  'No preamble and no recap of the question.',
-  'Give a summary of what you did only at the very end, after at least 4 messages of work, and keep it short.',
-  'If something important is unclear or risky, say so in one line instead of a long explanation.',
+  'Reply as briefly as the task allows.',
+  'Start with the answer or the result itself: no preamble, no restating the question, no narration of steps.',
+  'Plain sentences; a list only for three or more parallel items.',
+  'For a task, do the work as usual, then report in one to three sentences what changed and what is left.',
+  'Keep in full what the person must act on: a risk, a decision, a command.',
+  'Skip background, alternatives and caveats nobody asked for.',
+  "Notes the person's own instructions require stay, in one line each.",
 ].join(' ')
+
+// The short button goes round: off, the next message only, every message
+export type ShortMode = 'off' | 'once' | 'always'
+export const nextShort = (m: ShortMode): ShortMode => (m === 'off' ? 'once' : m === 'once' ? 'always' : 'off')
+
+// An agent still at work: about to start, running a turn, or waiting on work of its own (0.58.0: a waiting one
+// used to be dropped). Ended ones and teammates between turns are not counted.
+const ACTIVE = new Set(['pending', 'running', 'waiting'])
+export const keepActive = (ids: string[], list: { id: string; status: string }[]) => {
+  const live = new Set(list.filter(a => ACTIVE.has(a.status)).map(a => a.id))
+  return ids.filter(id => live.has(id))
+}
+export const withId = (ids: string[], id: string) => (ids.includes(id) ? ids : [...ids, id])
 
 export const PALE_YELLOW = '#e6d98a'
 export const PALE_ORANGE = '#e8b88a'

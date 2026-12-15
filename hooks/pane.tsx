@@ -20,6 +20,8 @@ type PaneInput = {
   warmMinutes: number | null
   // The context's share of the window
   ctxPercent: number
+  // What the session has cost so far at API prices, as the engine sums it; null where it keeps no ledger
+  spent: number | null
   // Percent used of each limit; null off a subscription, where there are none to take a share of
   five: number | null
   week: number | null
@@ -92,6 +94,7 @@ export function renderPane({ Box, Text, Svg }: PaneUi, v: PaneInput) {
           {warm ? `По ценам API: ${fmtUsd(now.usd)}, остывший ${fmtUsd(step.cold.usd)}` : `По ценам API: ${aboutUsd(now.usd)}`}
         </Text>
       ) : null}
+      {v.spent === null ? null : <Text key="spent" dimColor>{`Весь чат по ценам API: ${fmtUsd(v.spent)}`}</Text>}
       <Text key="note" dimColor>Это только повторная отправка чата: ответ, новый текст и следующие запросы хода сверху.</Text>
       <Box key="agents" flexDirection="column">
         <Text bold>Агенты</Text>

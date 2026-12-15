@@ -51,8 +51,8 @@ test('bars: used, then what the request adds; the cache goes out segment by segm
 
 test('pane: the price of the next request and the agents', () => {
   const texts = shown(renderPane(fakeUi, {
-    model: 'claude-sonnet-5-5', tokens: 320_000, resend: 300_000, miss: ['model_changed'], ttl: '1h', warmMinutes: 42, ctxPercent: 30, five: 4, week: 56,
+    model: 'claude-sonnet-5-5', tokens: 320_000, resend: 300_000, miss: ['model_changed'], spent: 4.2, ttl: '1h', warmMinutes: 42, ctxPercent: 30, five: 4, week: 56,
     agents: [{ description: 'Поиск', type: 'Explore', status: 'running', model: 'claude-haiku-5-5', tokens: 42_000, usd: 0.012 }],
   })).join('\n')
-  for (const want of ['Кеш тёплый, ещё 42 мин', 'Последний промах: сменилась модель', '320k токенов', '5 часов 4%', 'остывший ≈5%', 'Неделя 56%', '● Поиск', 'Explore · Haiku 5.5 · 42k токенов · $0.01']) expect(texts).toContain(want)
+  for (const want of ['Кеш тёплый, ещё 42 мин', 'Последний промах: сменилась модель', 'Весь чат по ценам API: $4.20', '320k токенов', '5 часов 4%', 'остывший ≈5%', 'Неделя 56%', '● Поиск', 'Explore · Haiku 5.5 · 42k токенов · $0.01']) expect(texts).toContain(want)
 })

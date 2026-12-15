@@ -5,7 +5,7 @@ import { agentsIcon, cacheIcon, readIcon, ctxIcon, fiveIcon, resetIcon, shortIco
 const count = (s: string, re: RegExp) => (s.match(re) ?? []).length
 
 test('icons: every icon is one svg document with a 16 grid', () => {
-  for (const s of [fiveIcon(50), resetIcon(3_600_000), ctxIcon(40), ctxIcon(null), cacheIcon(1_800_000), cacheIcon(null), shortIcon(true), shortIcon(false), writeIcon(), readIcon(), agentsIcon(3), weekIcon(70)]) {
+  for (const s of [fiveIcon(50), resetIcon(3_600_000), ctxIcon(40), ctxIcon(null), cacheIcon(1_800_000), cacheIcon(null), shortIcon('once'), shortIcon('always'), shortIcon('off'), writeIcon(), readIcon(), agentsIcon(3), weekIcon(70)]) {
     expect(s.startsWith('<svg')).toBe(true)
     expect(s.endsWith('</svg>')).toBe(true)
     expect(s).toContain('viewBox="0 0 16 16"')

@@ -31,9 +31,16 @@ const RU = (brief: string): Text => ({
     ]],
     ['Кнопки', [
       ['Спидометр', 'Нажатие на значок контекста открывает боковую панель: цена следующего запроса, почему кеш промахнулся в последний раз, и агенты чата.'],
-      ['Две строки', 'Это short. Нажмите, и к следующему вашему сообщению мод незаметно добавит короткую просьбу отвечать по делу (яркая вторая строка с точкой значит включено). После отправки выключается сам, повторное нажатие отменяет.'],
+      ['Две строки', 'Это short: мод незаметно добавляет к вашему сообщению просьбу отвечать коротко и по делу. Нажатия идут по кругу. Первое включает на одно сообщение (точка на второй строке), после отправки выключается само. Второе включает для всех сообщений во всех чатах (точка на каждой строке). Третье выключает.'],
       ['Что добавляется', brief],
       ['Квадрат на квадрате', 'Нажатие открывает этот чат (значки объяснены ниже).'],
+    ]],
+    ['Effort и цена', [
+      ['Цена токена', 'От effort не зависит. Effort меняет, сколько модель думает и сколько запросов делает за ход, а каждый запрос заново читает весь контекст.'],
+      ['Sonnet', 'На чатах автора (сентябрь–декабрь 2026, по ценам API) ход на high обходился в 1.6–1.8 раза дороже, чем на medium; low немного дешевле medium.'],
+      ['Opus', 'Ход на high обходился в 1.1–1.25 раза дороже, чем на medium. Для xhigh и max данных мало.'],
+      ['Смена посреди чата', 'Кеш не сбрасывала: в 12 случаях из 12 следующий запрос читал кеш. Смена модели, наоборот, пишет весь контекст заново.'],
+      ['Оговорка', 'На high чаще отправляют трудные задачи, поэтому часть разницы даёт сама задача.'],
     ]],
     ['Значки других чатов рядом с недельным лимитом', [
       ['Что это', 'Другие ваши чаты, где что-то происходило не больше часа назад, то есть их кеш ещё тёплый. До двух штук, самый свежий слева. Когда кеш остыл, значок пропадает.'],
@@ -72,9 +79,16 @@ const EN = (brief: string): Text => ({
     ]],
     ['Buttons', [
       ['Gauge', 'Pressing the context icon opens a side pane: the price of the next request, why the cache last missed, and the agents of the chat.'],
-      ['Two lines', 'This is short. Press it, and the mod quietly adds a short ask to answer to the point to your next message (a bright second line with a dot means on). It turns itself off after sending; pressing again cancels.'],
+      ['Two lines', 'This is short: the mod quietly adds to your message an ask to answer briefly and to the point. Presses go round. The first turns it on for one message (a dot on the second line), it turns itself off after sending. The second turns it on for every message in every chat (a dot on each line). The third turns it off.'],
       ['What is added', brief],
       ['Square over a square', 'Pressing it opens that chat (the icons are explained below).'],
+    ]],
+    ['Effort and price', [
+      ['Token price', 'Does not depend on effort. Effort changes how much the model thinks and how many requests a turn makes, and every request reads the whole context again.'],
+      ['Sonnet', 'On the author\'s chats (September to December 2026, at API prices) a turn on high cost 1.6 to 1.8 times as much as on medium; low a little less than medium.'],
+      ['Opus', 'A turn on high cost 1.1 to 1.25 times as much as on medium. Too little data for xhigh and max.'],
+      ['Switching mid chat', 'Kept the cache: in 12 cases out of 12 the next request read it. A model switch, by contrast, writes the whole context again.'],
+      ['Caveat', 'Hard tasks go to high more often, so part of the difference is the task itself.'],
     ]],
     ['Other chats\' icons beside the weekly limit', [
       ['What they are', 'Your other chats where something happened within the last hour, so their cache is still warm. Up to two, the freshest on the left. When the cache is cold the icon disappears.'],

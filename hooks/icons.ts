@@ -101,10 +101,13 @@ export function cacheIcon(msLeft: number | null, color?: string) {
 }
 
 // The "short" toggle: two lines, the second one short; on, it ends in a bright dot.
-export const shortIcon = (on: boolean) =>
-  on
-    ? wrap(`<path d="M3 5.5h10M3 10.5h4.5"/><circle cx="11.5" cy="10.5" r="1.15" ${F}/>`)
-    : wrap(`<g ${DIM}><path d="M3 5.5h10M3 10.5h7"/></g>`)
+// short: off two dim lines; the next message a bright pair with a dot; every message a dot on each line
+export const shortIcon = (mode: 'off' | 'once' | 'always') =>
+  mode === 'always'
+    ? wrap(`<path d="M3 5.5h4.5M3 10.5h4.5"/><circle cx="11.5" cy="5.5" r="1.15" ${F}/><circle cx="11.5" cy="10.5" r="1.15" ${F}/>`)
+    : mode === 'once'
+      ? wrap(`<path d="M3 5.5h10M3 10.5h4.5"/><circle cx="11.5" cy="10.5" r="1.15" ${F}/>`)
+      : wrap(`<g ${DIM}><path d="M3 5.5h10M3 10.5h7"/></g>`)
 
 // Turns of the chat, and the images in it: a stack of three plates, the plates pile up as the chat goes on
 export const turnsIcon = () =>

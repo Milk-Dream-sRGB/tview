@@ -1,8 +1,22 @@
 import { test, expect } from 'claude-code/testing'
 
-import { openCommand, parseRenew, renewBadge, renewDaysLeft, swatchOf, DOT_GREEN, PALE_RED, PALE_YELLOW } from './shared'
+import { keepActive, nextShort, openCommand, parseRenew, renewBadge, renewDaysLeft, swatchOf, withId, DOT_GREEN, PALE_RED, PALE_YELLOW } from './shared'
 
 const LINK = 'claude://claude.ai/epitaxy/local_00000000-0000-4000-8000-000000000000'
+
+test('agents: one waiting on work of its own stays counted, ended ones and unknown ids go', () => {
+  const list = [
+    { id: 'run', status: 'running' }, { id: 'wait', status: 'waiting' }, { id: 'new', status: 'pending' },
+    { id: 'done', status: 'completed' }, { id: 'idle', status: 'idle' }, { id: 'dead', status: 'killed' },
+  ]
+  expect(keepActive(['run', 'wait', 'new', 'done', 'idle', 'dead', 'gone'], list)).toEqual(['run', 'wait', 'new'])
+  expect(withId(['a'], 'a')).toEqual(['a'])
+  expect(withId(['a'], 'b')).toEqual(['a', 'b'])
+})
+
+test('short: presses go round, off, the next message, every message', () => {
+  expect([nextShort('off'), nextShort('once'), nextShort('always')]).toEqual(['once', 'always', 'off'])
+})
 
 test('openCommand: open on macOS, cmd /c start with an empty title on Windows', () => {
   expect(openCommand(LINK, false)).toEqual(['open', LINK])
