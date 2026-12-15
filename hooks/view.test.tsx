@@ -194,7 +194,10 @@ test('band: with Svg the icons are drawn as vectors and the presses are kept', (
   expect(all(five).some(n => n.type === 'Svg')).toBe(true)
   expect(all(five).filter(n => n.type === 'Text').map(textOf)).toEqual(['25%'])
   expect(five?.props.label).toBe('5-hour limit')
-  expect(all(button(tree, 'ctx')).filter(n => n.type === 'Text').map(textOf)).toEqual(['106k'])
+  // the context's Button holds its icon alone (0.59.0): the number stands beside it, outside the press block
+  expect(all(button(tree, 'ctx')).some(n => n.type === 'Svg')).toBe(true)
+  expect(all(button(tree, 'ctx')).filter(n => n.type === 'Text').length).toBe(0)
+  expect(shown(tree)).toContain('106k')
   // no empty Button laid over an icon any more: each one holds what it presses
   expect(buttons(tree).every(b => b.props.children !== undefined)).toBe(true)
   expect(shown(tree)).toContain('62%')

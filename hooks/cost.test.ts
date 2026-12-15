@@ -2,8 +2,8 @@ import { test, expect } from 'claude-code/testing'
 
 import { cacheMsLeft, fmtShare, isWarm, priceOf, resendTokens, stepCost } from './cost'
 import { cacheBar, limitBar } from './bars'
-import { missText, renderPane } from './pane'
-import { fakeUi, shown } from './tree'
+import { missText, renderPane, untilText } from './pane'
+import { all, button, fakeUi, shown } from './tree'
 
 test('cost: a model is told by the longest id it starts with', () => {
   expect(priceOf('claude-sonnet-5-5[1m]')?.name).toBe('Sonnet 5.5')
@@ -49,10 +49,50 @@ test('bars: used, then what the request adds; the cache goes out segment by segm
   expect(cacheBar(0, '1h')).not.toContain('opacity="0.9"')
 })
 
-test('pane: the price of the next request and the agents', () => {
-  const texts = shown(renderPane(fakeUi, {
-    model: 'claude-sonnet-5-5', tokens: 320_000, resend: 300_000, miss: ['model_changed'], spent: 4.2, ttl: '1h', warmMinutes: 42, ctxPercent: 30, five: 4, week: 56,
-    agents: [{ description: 'Поиск', type: 'Explore', status: 'running', model: 'claude-haiku-5-5', tokens: 42_000, usd: 0.012 }],
-  })).join('\n')
-  for (const want of ['Кеш тёплый, ещё 42 мин', 'Последний промах: сменилась модель', 'Весь чат по ценам API: $4.20', '320k токенов', '5 часов 4%', 'остывший ≈5%', 'Неделя 56%', '● Поиск', 'Explore · Haiku 5.5 · 42k токенов · $0.01']) expect(texts).toContain(want)
+const PANE_IN = {
+  model: 'claude-sonnet-5-5', tokens: 320_000, resend: 300_000, miss: ['model_changed'], spent: 4.2, ttl: '1h' as const, warmMinutes: 42, ctxPercent: 30,
+  five: 4, week: 56, fiveResetMs: 130 * 60_000, weekResetMs: (3 * 24 + 4) * 3_600_000, short: 'off' as const, helpOpen: false, placement: 'dock', columns: 80,
+  agents: [
+    { id: 'a1', description: 'Поиск', type: 'Explore', status: 'running', model: 'claude-haiku-5-5', tokens: 42_000, usd: 0.012 },
+    { id: 'a0', description: 'Старый', type: 'Explore', status: 'completed', tokens: 1_000 },
+  ],
+}
+const paneCalls: string[] = []
+const paneActs = {
+  setShort: (m: string) => void paneCalls.push(`short ${m}`),
+  refresh: () => void paneCalls.push('refresh'),
+  openAgent: (id: string) => void paneCalls.push(`agent ${id}`),
+  toggleHelp: () => void paneCalls.push('help'),
+}
+
+test('pane: cards for the chat, the next request as a table, the limits with their resets, short, the agents', () => {
+  const tree = renderPane(fakeUi, PANE_IN, paneActs)
+  const texts = shown(tree).join('\n')
+  for (const want of ['Sonnet 5.5', '320k токенов', 'Кеш тёплый, ещё 42 мин', 'Последний промах: сменилась модель', 'Весь чат по ценам API', '$4.20',
+    'Следующий запрос', 'если остынет', '≈5%', '5 часов 4%', 'сброс через 2 ч 10 мин', 'Неделя 56%', 'сброс через 3 дн 4 ч',
+    'Ответы обычной длины.', 'Агенты · 1', '● Поиск', 'Explore · Haiku 5.5 · 42k токенов · $0.01', '✓ Старый']) expect(texts).toContain(want)
+  // the running agent comes first, the ended one after it
+  expect(texts.indexOf('● Поиск')).toBeLessThan(texts.indexOf('✓ Старый'))
+  // how it is counted stays folded until pressed
+  expect(texts.includes('Цена следующего запроса считается')).toBe(false)
+  expect(shown(renderPane(fakeUi, { ...PANE_IN, helpOpen: true }, paneActs)).join('\n')).toContain('Цена следующего запроса считается')
+})
+
+test('pane: every button does its own thing', () => {
+  const tree = renderPane(fakeUi, PANE_IN, paneActs)
+  paneCalls.length = 0
+  for (const key of ['help', 'refresh', 'short-once', 'short-always', 'short-off', 'agent-a1']) (button(tree, key)?.props.onPress as () => void)()
+  expect(paneCalls).toEqual(['help', 'refresh', 'short once', 'short always', 'short off', 'agent a1'])
+  // the current mode is the primary button
+  expect(button(renderPane(fakeUi, { ...PANE_IN, short: 'always' }, paneActs), 'short-always')?.props.variant).toBe('primary')
+})
+
+test('pane: the minimized form reads at a glance and has no buttons', () => {
+  const tree = renderPane(fakeUi, { ...PANE_IN, placement: 'widget' }, paneActs)
+  expect(shown(tree)).toEqual(['5 ч 4% · запрос <0.1%', 'кеш 42 мин · неделя 56%'])
+  expect(all(tree).some(n => n.type === 'Button')).toBe(false)
+})
+
+test('pane: a reset reads in days, hours or minutes', () => {
+  expect([untilText(7 * 60_000), untilText(60 * 60_000), untilText(26 * 3_600_000)]).toEqual(['через 7 мин', 'через 1 ч', 'через 1 дн 2 ч'])
 })

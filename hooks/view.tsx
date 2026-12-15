@@ -187,12 +187,25 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
       {Svg && it.svg ? icon({ ...it, key: `${key}c` }) : <Text color={it.dim ? DIM_TEXT : it.color}>{it.text}</Text>}
     </Button>
   )
+  // The context: only its icon is the Button, the number stands after it as plain text (0.59.0). The card around
+  // the gauge and the number looked bad (the user's screenshot): the app's block and focus ring took in the wide
+  // number and the price beside it. The icon alone gets the same small block as `short`.
+  const pressIcon = (it: Item, key: string, onPress: () => void) =>
+    Svg && it.svg ? (
+      <Box key={it.key} columnGap={0}>
+        <Button key={key} plain label={it.alt ?? it.key} onPress={onPress}>
+          <Box width={ICON} height={1} flexShrink={0}><Svg source={it.svg} alt={it.alt ?? ''} width={16} height={16} /></Box>
+        </Button>
+        {it.value ? <Text wrap="truncate" color={it.dim ? DIM_TEXT : it.color}>{it.value}</Text> : null}
+        {it.trail ? <Box width={it.trail} height={1} flexShrink={0} /> : null}
+      </Box>
+    ) : press(it, key, onPress)
   // Gaps and the free places for dots are empty boxes: spaces in a text could be trimmed
   const node = (it: Item) =>
     isSep(it) || it.pad ? <Box key={it.key} width={[...it.text].length} height={1} />
     : it.key === 'short' ? press(it, 'short', act.toggleShort)
     : it.key === 'five' ? press(it, 'five', act.refresh)
-    : it.key === 'ctx' ? press(it, 'ctx', act.openPane)
+    : it.key === 'ctx' ? pressIcon(it, 'ctx', act.openPane)
     : it.link ? press(it, `go${it.key}`, () => act.open(it.link as string))
     : it.key === 'next' ? (
       <Box key="next" width={[...it.text].length} height={1} flexShrink={0}>

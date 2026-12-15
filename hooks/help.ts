@@ -30,7 +30,7 @@ const RU = (brief: string): Text => ({
       ['Точка в углу недельного значка', 'Продление подписки (дату задаёт /tview renew). Бледно-зелёная, за неделю до продления жёлтая, за два дня красная. Пока отладка, бледно-зелёная точка видна всегда.'],
     ]],
     ['Кнопки', [
-      ['Спидометр', 'Нажатие на значок контекста открывает боковую панель: цена следующего запроса, почему кеш промахнулся в последний раз, и агенты чата.'],
+      ['Спидометр', 'Нажатие на значок контекста открывает боковую панель: чат и кеш, таблица цены следующего запроса, лимиты со временем до сброса и кнопкой обновления, переключатель коротких ответов, агенты (нажатие открывает агента).'],
       ['Две строки', 'Это short: мод незаметно добавляет к вашему сообщению просьбу отвечать коротко и по делу. Нажатия идут по кругу. Первое включает на одно сообщение (точка на второй строке), после отправки выключается само. Второе включает для всех сообщений во всех чатах (точка на каждой строке). Третье выключает.'],
       ['Что добавляется', brief],
       ['Квадрат на квадрате', 'Нажатие открывает этот чат (значки объяснены ниже).'],
@@ -78,7 +78,7 @@ const EN = (brief: string): Text => ({
       ['Dot on the weekly icon', 'The subscription renewal (set the day with /tview renew). Pale green, yellow a week before, red two days before. While tuning, a pale green dot is always shown.'],
     ]],
     ['Buttons', [
-      ['Gauge', 'Pressing the context icon opens a side pane: the price of the next request, why the cache last missed, and the agents of the chat.'],
+      ['Gauge', 'Pressing the context icon opens a side pane: the chat and its cache, a table of what the next request costs, the limits with the time to their reset and a refresh button, the short answers switch, the agents (pressing one opens it).'],
       ['Two lines', 'This is short: the mod quietly adds to your message an ask to answer briefly and to the point. Presses go round. The first turns it on for one message (a dot on the second line), it turns itself off after sending. The second turns it on for every message in every chat (a dot on each line). The third turns it off.'],
       ['What is added', brief],
       ['Square over a square', 'Pressing it opens that chat (the icons are explained below).'],

@@ -95,3 +95,28 @@ test('an agent counts from the start of each of its turns, a woken one too', asy
   expect((await ui.findAll({ type: 'Text' })).map(t => t.text)).toContain('2')
   await ui.unmount()
 })
+
+// The side pane drawn by the engine's own surfaces: the cards' frames, the price table, the buttons
+test('the pane draws on the desktop and the terminal, folded and open, and its buttons press', async ($, on) => {
+  const kept = engine(on)
+  on('agent.list', () => ({ value: [{ id: 'a1', description: 'Search', type: 'Explore', status: 'running', kind: 'local_agent', tokenCount: 42_000 }] as never }))
+  for (const surface of ['desktop', 'terminal'] as const) {
+    const props = { title: 'tview', isFocused: false, bodyColumns: 70, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as const
+    const ui = await $.ui.mount({ plugin: 'tview', component: 'Pane', requestId: 'tview', props, surface })
+    const keys = (await ui.findAll({ type: 'Button' })).map(b => b.key)
+    for (const key of ['help', 'refresh', 'short-off', 'short-once', 'short-always', 'agent-a1']) expect(keys).toContain(key)
+    await ui.press({ key: 'help' })
+    expect(kept.get('paneHelp')?.value).toBe(true)
+    await ui.press({ key: 'short-always' })
+    expect(kept.get('shortMode')?.value).toBe('always')
+    await ui.press({ key: 'short-off' })
+    await ui.press({ key: 'help' })
+    await ui.unmount()
+    // the minimized pane on the desktop
+    if (surface === 'desktop') {
+      const small = await $.ui.mount({ plugin: 'tview', component: 'Pane', requestId: 'tview', props: { ...props, placement: 'widget' }, surface })
+      expect((await small.findAll({ type: 'Button' })).length).toBe(0)
+      await small.unmount()
+    }
+  }
+})

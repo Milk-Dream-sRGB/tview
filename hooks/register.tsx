@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Limit, Saved } from '../types'
 import { BRIEF_PROMPT, CACHE_TTL_MS, keepActive, nextShort, openCommand, parseRenew, renewDaysLeft, renewText, withId } from './shared'
-import type { Lang } from './shared'
+import type { Lang, ShortMode } from './shared'
 import { DAY_MS, applyMessage, applyTurn, dateKey, digest, digestText, emptyChat, emptyDay, planWindows, rangeDays, winStep } from './stats'
 import type { ChatRec, Dataset, DayChat, WinRec } from './stats'
 import { helpText } from './help'
@@ -39,6 +39,8 @@ const trouble = atom({ plugin: 'tview', key: 'trouble' } as const, {})
 const shortMode = atom({ plugin: 'tview', key: 'shortMode' } as const, 'off')
 // What the session has cost so far at API prices, as the engine sums it (`cost.usd`)
 const spent = atom({ plugin: 'tview', key: 'spent' } as const, null)
+// Whether the pane's "how it is counted" is open
+const paneHelp = atom({ plugin: 'tview', key: 'paneHelp' } as const, false)
 const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
 const PANE = 'tview'
 // Requests of a running turn that began with the 5-hour limit used up, by agent and turn id
@@ -165,11 +167,13 @@ async function syncShort($: EngineInterface) {
   await update($, shortMode, m => (always ? 'always' : m === 'always' ? 'off' : m))
 }
 
-async function pressShort($: EngineInterface) {
-  const m = nextShort(await read($, shortMode))
+async function setShort($: EngineInterface, m: ShortMode) {
+  const was = await read($, shortMode)
   await update($, shortMode, () => m)
-  if (m !== 'once') await $.store.set('short:always', m === 'always')
+  if (m === 'always' || was === 'always') await $.store.set('short:always', m === 'always')
 }
+
+const pressShort = async ($: EngineInterface) => setShort($, nextShort(await read($, shortMode)))
 
 // The app knows when each chat last did something, which is also when its cache was last refreshed. The
 // dots show up to two other chats, newest first, until the cache is cold (an hour).
@@ -517,6 +521,9 @@ export const register: Register = on => {
     const list = await $.agent.list().catch(() => [])
     const ui = $.ui.resolve(e)
     const c = await read($, ctx)
+    const f = await read($, five)
+    const wk = await read($, week)
+    const resetIn = (l: Limit | null) => (l?.resetsAt ? Date.parse(l.resetsAt) - t : null)
     return renderPane({ ...ui, Svg: 'Svg' in ui ? ui.Svg : undefined } as never, {
       model,
       tokens: c?.tokens ?? null,
@@ -526,9 +533,21 @@ export const register: Register = on => {
       spent: await read($, spent),
       ttl: state?.ttl ?? '1h',
       warmMinutes: isWarm(msLeft, model, last?.model) ? Math.ceil((msLeft as number) / 60_000) : null,
-      five: (await read($, five))?.percent ?? null,
-      week: (await read($, week))?.percent ?? null,
-      agents: list.map(a => ({ description: a.description, type: a.type, status: a.status, model: a.model, tokens: a.tokenCount, usd: a.cost?.usd })),
+      five: f?.percent ?? null,
+      week: wk?.percent ?? null,
+      fiveResetMs: resetIn(f),
+      weekResetMs: resetIn(wk),
+      short: await read($, shortMode),
+      helpOpen: await read($, paneHelp),
+      placement: e.props.placement,
+      columns: e.props.bodyColumns,
+      agents: list.map(a => ({ id: a.id, description: a.description, type: a.type, status: a.status, model: a.model, tokens: a.tokenCount, usd: a.cost?.usd })),
+    }, {
+      setShort: m => void setShort($, m).catch(() => undefined),
+      refresh: () => void restoreLimits($).catch(() => undefined),
+      // Puts the agent's transcript in the main view, as the app's own tasks list does
+      openAgent: id => void guarded($, 'open', () => $.ui.view({ agentId: id })),
+      toggleHelp: () => void update($, paneHelp, v => !v).catch(() => undefined),
     })
   })
 
