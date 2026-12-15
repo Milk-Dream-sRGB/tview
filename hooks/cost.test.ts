@@ -51,7 +51,7 @@ test('bars: used, then what the request adds; the cache goes out segment by segm
 
 const PANE_IN = {
   model: 'claude-sonnet-5-5', tokens: 320_000, resend: 300_000, miss: ['model_changed'], spent: 4.2, ttl: '1h' as const, warmMinutes: 42, ctxPercent: 30,
-  five: 4, week: 56, fiveResetMs: 130 * 60_000, weekResetMs: (3 * 24 + 4) * 3_600_000, short: 'off' as const, helpOpen: false, lang: 'ru' as const, placement: 'dock', columns: 80,
+  five: 4, week: 56, fiveResetMs: 130 * 60_000, weekResetMs: (3 * 24 + 4) * 3_600_000, short: 'off' as const, helpOpen: false, lang: 'ru' as const, season: 'auto' as const, placement: 'dock', columns: 80,
   agents: [
     { id: 'a1', description: 'Поиск', type: 'Explore', status: 'running', model: 'claude-haiku-5-5', tokens: 42_000, usd: 0.012 },
     { id: 'a0', description: 'Старый', type: 'Explore', status: 'completed', tokens: 1_000 },
@@ -64,6 +64,7 @@ const paneActs = {
   openAgent: (id: string) => void paneCalls.push(`agent ${id}`),
   toggleHelp: () => void paneCalls.push('help'),
   setLang: (l: string) => void paneCalls.push(`lang ${l}`),
+  setSeason: (m: string) => void paneCalls.push(`season ${m}`),
 }
 
 test('pane: cards for the chat, the next request as a table, the limits with their resets, short, the agents', () => {

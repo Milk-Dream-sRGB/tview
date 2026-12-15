@@ -45,6 +45,11 @@ export const chatCounts = (turns: number | null, images: number | null) =>
 // What goes first when the band is narrow (the user's order, 0.48). What is not here (the limits, the dots) never goes.
 export const DROP = ['fresh', 'steps', 'output', 'written', 'read', 'turns', 'short', 'cache', 'agents', 'next', 'ctx']
 
+// Only when even the limits and the dots do not fit (a very small window, 0.61.0): the free places and the dots
+// go, then the reset icon. The two limits stay; before this a row too wide for its box was squeezed by the
+// layout and the icons' captions were drawn over the numbers.
+const NARROW = ['pad0', 'pad1', '1', '0', 'reset']
+
 // A separator is a thin line between groups; it takes SEP_W cells and goes with its neighbours
 export const SEP_W = 2
 export const isSep = (it: { key: string }) => it.key.startsWith('sep')
@@ -72,7 +77,7 @@ export function fitRow<T extends Item>(left: T[], mid: T[], right: T[], width: n
   let l = tidySeps(left)
   let m = tidySeps(mid)
   let r = tidySeps(right)
-  for (const k of DROP) {
+  for (const k of [...DROP, ...NARROW]) {
     if (room(l, m, r) || (loose && roomLoose(l, m, r))) break
     l = tidySeps(l.filter(it => it.key !== k))
     m = tidySeps(m.filter(it => it.key !== k))

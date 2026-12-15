@@ -9,6 +9,8 @@ import { BAR_H, cacheBar, contextBar, limitBar } from './bars'
 import { aboutShare, fmtShare, fmtUsd, priceOf, stepCost } from './cost'
 import { fmt } from './layout'
 import type { Lang, ShortMode } from './shared'
+import { SEASON_MODES } from './season'
+import type { SeasonMode } from './season'
 import { PALE_ORANGE } from './shared'
 
 type PaneAgent = { id: string; description: string; type: string; status: string; model?: string; tokens: number; usd?: number }
@@ -37,12 +39,14 @@ type PaneInput = {
   helpOpen: boolean
   // The pane's language
   lang: Lang
+  // The season setting (auto, off or a named season)
+  season: SeasonMode
   // Where the surface seated the pane, and its width in cells
   placement: string
   columns: number
   agents: PaneAgent[]
 }
-type PaneActions = { setShort: (m: ShortMode) => void; refresh: () => void; openAgent: (id: string) => void; toggleHelp: () => void; setLang: (l: Lang) => void }
+type PaneActions = { setShort: (m: ShortMode) => void; refresh: () => void; openAgent: (id: string) => void; toggleHelp: () => void; setLang: (l: Lang) => void; setSeason: (m: SeasonMode) => void }
 
 const MARK: Record<string, string> = { running: '●', pending: '○', waiting: '◐', idle: '○', completed: '✓', failed: '✕', killed: '✕' }
 const ACTIVE = new Set(['pending', 'running', 'waiting'])
@@ -73,6 +77,9 @@ type Words = {
   short: string
   shortLabels: Record<ShortMode, string>
   shortNote: Record<ShortMode, string>
+  seasons: string
+  seasonLabels: Record<SeasonMode, string>
+  seasonNote: string
   agents: string
   openHint: string
   none: string
@@ -107,6 +114,9 @@ const RU: Words = {
   reset: when => `сброс ${when}`,
   until: (d, h, m) => (d > 0 ? `через ${d} дн${h > 0 ? ` ${h} ч` : ''}` : h > 0 ? `через ${h} ч${m > 0 ? ` ${m} мин` : ''}` : `через ${m} мин`),
   short: 'Короткие ответы',
+  seasons: 'Времена года',
+  seasonLabels: { auto: 'По календарю', off: 'Выкл', winter: 'Зима', spring: 'Весна', summer: 'Лето', autumn: 'Осень' },
+  seasonNote: 'Едва заметный рисунок под строкой: зимой иней и снег (декабрь, январь, февраль), весной, летом и осенью по маленькому знаку. «По календарю» берёт сезон из даты; остальные кнопки показывают сезон заранее.',
   shortLabels: { off: 'Выкл', once: 'Один ответ', always: 'Всегда' },
   shortNote: {
     off: 'Ответы обычной длины.',
@@ -166,6 +176,9 @@ const EN: Words = {
   reset: when => `resets ${when}`,
   until: (d, h, m) => (d > 0 ? `in ${d} d${h > 0 ? ` ${h} h` : ''}` : h > 0 ? `in ${h} h${m > 0 ? ` ${m} min` : ''}` : `in ${m} min`),
   short: 'Short answers',
+  seasons: 'Seasons',
+  seasonLabels: { auto: 'By calendar', off: 'Off', winter: 'Winter', spring: 'Spring', summer: 'Summer', autumn: 'Autumn' },
+  seasonNote: 'A barely visible drawing under the row: frost and snow in winter (December to February), one small sign in spring, summer and autumn. "By calendar" takes the season from the date; the other buttons preview a season.',
   shortLabels: { off: 'Off', once: 'One answer', always: 'Always' },
   shortNote: {
     off: 'Answers of the usual length.',
@@ -324,6 +337,15 @@ export function renderPane({ Box, Text, Button, Svg }: PaneUi, v: PaneInput, act
           ))}
         </Box>,
         <Text key="shortn" dimColor>{t.shortNote[v.short]}</Text>,
+      ])}
+
+      {card('seasons', t.seasons, null, [
+        <Box key="seasonb" columnGap={1} marginTop={1} flexWrap="wrap">
+          {SEASON_MODES.map(mode => (
+            <Button key={`season-${mode}`} variant={v.season === mode ? 'primary' : 'secondary'} label={t.seasonLabels[mode]} onPress={() => act.setSeason(mode)} />
+          ))}
+        </Box>,
+        <Text key="seasonn" dimColor>{t.seasonNote}</Text>,
       ])}
 
       {card('agents', active.length > 0 ? `${t.agents} · ${active.length}` : t.agents, shown.length > 0 ? <Text dimColor>{t.openHint}</Text> : null, [

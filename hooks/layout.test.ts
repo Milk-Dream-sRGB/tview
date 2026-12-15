@@ -135,6 +135,20 @@ test('fitRow: the order follows DROP, the limits and the weekly item never go, t
   expect(DROP[DROP.length - 1]).toBe('ctx')
 })
 
+test('fitRow: a very small window gives up the dots and the reset icon, never the two limits', () => {
+  const dots = [{ key: '0', text: '●' }, { key: 'pad1', text: NB }]
+  const withDots = [...right.slice(0, -1), ...dots, right[right.length - 1]!]
+  const wide = fitRow(left, [], withDots, 30, true)
+  const tiny = fitRow(left, [], withDots, rowWidth([left[0]!]) + rowWidth([right[right.length - 1]!]) + 6, true)
+  expect(keys([...wide.left, ...wide.right])).toContain('0')
+  const kept = [...keys(tiny.left), ...keys(tiny.right)]
+  expect(kept).toContain('five')
+  expect(kept).toContain('week')
+  expect(kept).not.toContain('0')
+  expect(kept).not.toContain('reset')
+  expect(tiny.fits).toBe(true)
+})
+
 test('fitRow: a separator never stands first, last or twice, whatever was dropped', () => {
   for (let width = need; width >= 30; width--) {
     const r = fitRow(left, mid, right, width)

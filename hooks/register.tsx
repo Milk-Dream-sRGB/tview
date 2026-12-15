@@ -6,6 +6,8 @@ import { BRIEF_PROMPT, CACHE_TTL_MS, keepActive, nextShort, openCommand, parseRe
 import type { Lang, ShortMode } from './shared'
 import { DAY_MS, applyMessage, applyTurn, dateKey, digest, digestText, emptyChat, emptyDay, planWindows, rangeDays, winStep } from './stats'
 import type { ChatRec, Dataset, DayChat, WinRec } from './stats'
+import { activeSeason, parseSeasonMode } from './season'
+import type { SeasonMode } from './season'
 import { helpText } from './help'
 import { plural } from './words'
 import { bandInfo, renderBand } from './view'
@@ -43,6 +45,8 @@ const spent = atom({ plugin: 'tview', key: 'spent' } as const, null)
 const paneHelp = atom({ plugin: 'tview', key: 'paneHelp' } as const, false)
 // The pane's language, kept in the store as `pane:lang` for every chat
 const paneLang = atom({ plugin: 'tview', key: 'paneLang' } as const, 'ru')
+// The seasonal drawing under the band: `auto` (by the calendar), `off` or a named season; kept in the store as `season`
+const seasonMode = atom({ plugin: 'tview', key: 'seasonMode' } as const, 'auto')
 const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
 const PANE = 'tview'
 // Requests of a running turn that began with the 5-hour limit used up, by agent and turn id
@@ -186,6 +190,17 @@ async function syncLang($: EngineInterface) {
 async function setLang($: EngineInterface, l: Lang) {
   await update($, paneLang, () => l)
   await $.store.set('pane:lang', l)
+}
+
+// The season setting is shared by all chats through the store, like the language
+async function syncSeason($: EngineInterface) {
+  const m = parseSeasonMode(await $.store.get('season')) ?? 'auto'
+  await update($, seasonMode, () => m)
+}
+
+async function setSeason($: EngineInterface, m: SeasonMode) {
+  await update($, seasonMode, () => m)
+  await $.store.set('season', m)
 }
 
 // The app knows when each chat last did something, which is also when its cache was last refreshed. The
@@ -350,10 +365,23 @@ async function statCommand($: EngineInterface, args: string) {
       `The subscription renews ${yearly ? `every year on ${renewText(code)}` : `on day ${code} of every month`}, ${left} ${left === 1 ? 'day' : 'days'} left. The dot on the weekly icon is pale green, yellow a week before and red two days before.`,
     )
   }
+  if (word === 'season') {
+    if (arg !== undefined) {
+      const m = parseSeasonMode(arg)
+      if (m === null) return say('Сезон: /tview season auto | off | winter | spring | summer | autumn', 'Season: /tview season auto | off | winter | spring | summer | autumn')
+      await setSeason($, m)
+    }
+    const m = parseSeasonMode(await $.store.get('season')) ?? 'auto'
+    const shown = activeSeason(m, new Date())
+    return say(
+      `Сезонный рисунок: ${m === 'auto' ? 'по календарю' : m}${shown ? `, сейчас ${shown}` : ', выключен'}. Зима: декабрь-февраль, весна: март-май, лето: июнь-август, осень: сентябрь-ноябрь. Сменить: /tview season auto | off | winter | spring | summer | autumn`,
+      `Seasonal drawing: ${m}${shown ? `, showing ${shown}` : ', off'}. Winter: December to February, spring: March to May, summer: June to August, autumn: September to November. Change: /tview season auto | off | winter | spring | summer | autumn`,
+    )
+  }
   if (word === 'debug') return debugReport($)
   if (word === 'help') return helpText(BRIEF_PROMPT, lang)
   const days = word ? rangeDays(word) : 30
-  if (days === undefined) return say('Команды: /tview [7|30|90|all] [en|ru], /tview renew <число[.месяц]>, /tview reset confirm, /tview help [en|ru]', 'Commands: /tview [7|30|90|all] [en|ru], /tview renew <day[.month]>, /tview reset confirm, /tview help [en|ru]')
+  if (days === undefined) return say('Команды: /tview [7|30|90|all] [en|ru], /tview renew <число[.месяц]>, /tview season <auto|off|winter|spring|summer|autumn>, /tview reset confirm, /tview help [en|ru]', 'Commands: /tview [7|30|90|all] [en|ru], /tview renew <day[.month]>, /tview season <auto|off|winter|spring|summer|autumn>, /tview reset confirm, /tview help [en|ru]')
   return digestText(digest(await loadStats($), days, Date.now(), lang))
 }
 
@@ -382,6 +410,7 @@ export const register: Register = on => {
       tick(() => $.store.get('renew:day').then(d => update($, renewDay, () => (typeof d === 'number' ? d : null))))
       tick(() => syncShort($))
       tick(() => syncLang($))
+      tick(() => syncSeason($))
       tick(() => read($, agents).then(running => (running.length > 0 ? syncAgents($) : undefined)))
       // A refresh that failed (a fresh chat may not be ready for the app's calls yet) tries again at once
       // instead of waiting for the two-minute round
@@ -395,6 +424,7 @@ export const register: Register = on => {
     }).catch(() => undefined)
     await syncShort($).catch(() => undefined)
     await syncLang($).catch(() => undefined)
+    await syncSeason($).catch(() => undefined)
     const savedDay = await $.store.get('renew:day')
     await update($, renewDay, () => (typeof savedDay === 'number' ? savedDay : null))
     // No read of the whole chat: the prompts so far come from a cheap counter, the images start at 0 and grow as they are sent
@@ -555,6 +585,7 @@ export const register: Register = on => {
       short: await read($, shortMode),
       helpOpen: await read($, paneHelp),
       lang: await read($, paneLang),
+      season: await read($, seasonMode),
       placement: e.props.placement,
       columns: e.props.bodyColumns,
       agents: list.map(a => ({ id: a.id, description: a.description, type: a.type, status: a.status, model: a.model, tokens: a.tokenCount, usd: a.cost?.usd })),
@@ -565,6 +596,7 @@ export const register: Register = on => {
       openAgent: id => void guarded($, 'open', () => $.ui.view({ agentId: id })),
       toggleHelp: () => void update($, paneHelp, v => !v).catch(() => undefined),
       setLang: l => void setLang($, l).catch(() => undefined),
+      setSeason: m => void setSeason($, m).catch(() => undefined),
     })
   })
 
@@ -595,6 +627,7 @@ export const register: Register = on => {
       others: await read($, others),
       model: await $.session.model().catch(() => null),
       cache: await read($, cache),
+      season: activeSeason(await read($, seasonMode), new Date((await read($, now)) || Date.now())),
     }
     // For /tview debug: the width the app gave the band and what of it was kept
     const info = bandInfo(data, 'Svg' in ui && ui.Svg !== undefined)

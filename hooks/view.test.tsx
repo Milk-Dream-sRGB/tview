@@ -253,3 +253,32 @@ test('band: once the cache has cooled the numbers of the last turn show a dash',
   expect(dash({ read: 825_000, written: 10_000, fresh: 4, output: 5_000, at: T - 61 * MIN, steps: 17 })).toEqual(['◉ —', '✎ —', '⋯ —', '↓ —'])
   expect(dash({ read: 825_000, written: 10_000, fresh: 4, output: 5_000, at: T - 10 * MIN, steps: 17 })).toEqual(['◉ 825k', '✎ 10k', '⋯ 17', '↓ 5k'])
 })
+
+const withSvg = { ...(fakeUi as object), Svg: (props: Record<string, unknown>) => ({ type: 'Svg', props }) } as never
+const seasonImages = (tree: unknown) => all(tree).filter(n => n.type === 'Svg' && n.props.alt === '')
+
+test('band: the season lies under the row as three images, first among the siblings, and none of them is a button', () => {
+  const tree = renderBand(withSvg, input({ season: 'winter' }), acts)
+  expect(seasonImages(tree).length).toBe(3)
+  const first = all(tree).find(n => n.props.key === 'season')
+  expect(first?.props.position).toBe('absolute')
+  expect(first?.props.overflow).toBe('hidden')
+  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'ctx'])
+  // no season, no images; without Svg (the terminal) nothing is drawn either
+  expect(seasonImages(renderBand(withSvg, input(), acts)).length).toBe(0)
+  expect(all(renderBand(fakeUi, input({ season: 'winter' }), acts)).some(n => n.props.key === 'season')).toBe(false)
+})
+
+test('band: a very small window keeps the two limits and every pressable item stays unshrunk', () => {
+  const dots = [{ at: T - MIN, link: 'claude://a' }, { at: T - 2 * MIN, link: 'claude://b' }]
+  const info = bandInfo(input({ bodyColumns: 22, others: dots }), true)
+  const kept = [...info.left, ...info.middle, ...info.right].map(i => i.key)
+  expect(kept).toContain('five')
+  expect(kept).toContain('week')
+  expect(kept).not.toContain('0')
+  const tree = renderBand(withSvg, input({ bodyColumns: 22, others: dots }), acts)
+  for (const b of buttons(tree)) {
+    const holder = all(tree).find(n => all(n).slice(1).includes(b) && n.type === 'Box' && n.props.flexShrink === 0)
+    expect(holder).toBeDefined()
+  }
+})

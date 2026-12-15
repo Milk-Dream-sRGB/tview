@@ -6,6 +6,8 @@ import type { CacheState } from './cost'
 import { CACHE_TTL_MS, DOT_GREEN, PALE_ORANGE, PALE_RED, PALE_YELLOW, renewBadge } from './shared'
 import type { ShortMode } from './shared'
 import { agentsIcon, writeIcon, cacheIcon, chatIcon, ctxIcon, fiveIcon, inputIcon, outputIcon, readIcon, resetIcon, shortIcon, stepsIcon, turnsIcon, weekIcon } from './icons'
+import { seasonLayers } from './season'
+import type { Season } from './season'
 import { NB, GAP, SEP_W, isSep, cacheLeft as cacheText, fitRow, fmt, chatCounts, pie, resetLeft, slot } from './layout'
 
 // The band above the prompt as a tree: pure, it takes plain data and the three things a press does.
@@ -28,6 +30,8 @@ export type BandInput = {
   // The current model and what the engine says of the prompt cache, for the price of the next request
   model?: string | null
   cache?: CacheState | null
+  // The seasonal drawing under the row (0.61.0); null or absent: none
+  season?: Season | null
 }
 // `Svg` exists on the desktop only; without it the glyph in `text` is drawn
 type BandUi = ClientElements & { Svg?: ElementConstructor<SvgProps> }
@@ -178,7 +182,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   )
   // The icon in a box of its own; with a value the text follows in the same row
   const icon = (it: Item) => (
-    <Box key={it.key} columnGap={0}>
+    <Box key={it.key} columnGap={0} flexShrink={0}>
       {iconBox(it)}
       {it.value ? <Text wrap="truncate" color={it.dim ? DIM_TEXT : it.color}>{it.value}</Text> : null}
       {it.trail ? <Box width={it.trail} height={1} flexShrink={0} /> : null}
@@ -190,16 +194,18 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   // icon and value are pressed and lit together, and nothing lies over the icon. Without `Svg` the glyph text is
   // the Button's one child and is drawn in its place, colour kept. The label names the control.
   const press = (it: Item, key: string, onPress: () => void) => (
-    <Button key={key} plain label={Svg && it.svg ? (it.alt ?? it.key) : it.text} onPress={onPress}>
-      {Svg && it.svg ? icon({ ...it, key: `${key}c` }) : <Text color={it.dim ? DIM_TEXT : it.color}>{it.text}</Text>}
-    </Button>
+    <Box key={`${key}-box`} flexShrink={0}>
+      <Button key={key} plain label={Svg && it.svg ? (it.alt ?? it.key) : it.text} onPress={onPress}>
+        {Svg && it.svg ? icon({ ...it, key: `${key}c` }) : <Text color={it.dim ? DIM_TEXT : it.color}>{it.text}</Text>}
+      </Button>
+    </Box>
   )
   // The 5-hour limit and the context: only the icon is the Button, the number stands after it as plain text
   // (0.59.0 the context, 0.59.1 the 5-hour limit too). The card around icon and number looked bad (the user's
   // screenshots): the app's block took in the number. The icon alone gets the same small block as `short`.
   const pressIcon = (it: Item, key: string, onPress: () => void) =>
     Svg && it.svg ? (
-      <Box key={it.key} columnGap={0}>
+      <Box key={it.key} columnGap={0} flexShrink={0}>
         <Button key={key} plain label={it.alt ?? it.key} onPress={onPress}>
           {iconBox(it)}
         </Button>
@@ -221,8 +227,24 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
     )
     : plain(it)
 
+  // The season's drawing lies under the row, first among its siblings so everything else paints over it: the
+  // field (fringe, particles) over the whole width and a sign at each end pinned to the edge, so the ends do not
+  // depend on the measured cell width. Nothing in it is pressable.
+  const seasonLayer = (season: Season) => {
+    if (!Svg) return null
+    const l = seasonLayers(season, width)
+    return (
+      <Box key="season" position="absolute" top={0} left={0} width={width} height={1} overflow="hidden">
+        <Box position="absolute" top={0} left={0}><Svg source={l.field} alt="" width={l.fieldWidth} height={l.height} /></Box>
+        <Box position="absolute" top={0} left={0}><Svg source={l.left} alt="" width={l.cornerWidth} height={l.height} /></Box>
+        <Box position="absolute" top={0} right={0}><Svg source={l.right} alt="" width={l.cornerWidth} height={l.height} /></Box>
+      </Box>
+    )
+  }
+
   return (
     <Box width={width} height={1} marginLeft={MARGIN / 2}>
+      {v.season ? seasonLayer(v.season) : null}
       <Box position="absolute" top={0} left={0} width={width} height={1}>
         <Box width={sideL} justifyContent="flex-start" columnGap={GAP}>
           {left.map(node)}
