@@ -259,13 +259,17 @@ const seasonImages = (tree: unknown) => all(tree).filter(n => n.type === 'Svg' &
 
 test('band: the season lies under the row, first among the siblings, drawn in a frame that plays the fall, and none of it is a button', () => {
   const tree = renderBand(withSvg, input({ season: 'winter' }), acts)
-  // winter: the snow field alone; spring: the field and a sign at each end
-  expect(seasonImages(tree).length).toBe(1)
+  // winter: the snow field and, with some context, the drift; spring: the field and a sign at each end
+  expect(seasonImages(tree).length).toBe(2)
   expect(seasonImages(tree)[0]?.props.isInteractive).toBe(true)
+  expect(seasonImages(tree)[1]?.props.isInteractive).toBeUndefined()
+  expect(seasonImages(renderBand(withSvg, input({ season: 'winter', ctx: null }), acts)).length).toBe(1)
   expect(seasonImages(renderBand(withSvg, input({ season: 'spring' }), acts)).length).toBe(3)
   const first = all(tree).find(n => n.props.key === 'season')
   expect(first?.props.position).toBe('absolute')
   expect(first?.props.overflow).toBe('hidden')
+  expect(first?.props.top).toBe(-1)
+  expect(first?.props.height).toBe(3)
   expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'ctx'])
   // no season, no images; without Svg (the terminal) nothing is drawn either
   expect(seasonImages(renderBand(withSvg, input(), acts)).length).toBe(0)

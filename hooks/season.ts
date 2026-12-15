@@ -132,8 +132,46 @@ const corner = (season: Season, mirrored: boolean) => {
   return wrap(season, CORNER_PX, ROW_PX, inner)
 }
 
-// The three layers of a season for a band `cells` wide
-export function seasonLayers(season: Season, cells: number) {
-  const f = field(season, Math.round(cells * CELL_PX), ROW_PX)
-  return { field: f.svg, fieldWidth: f.width, left: corner(season, false), right: corner(season, true), cornerWidth: CORNER_PX, height: ROW_PX }
+// ---- the drift: winter's snow that lies on the bottom of the panel and grows with the context ----
+// Its visible height goes from DRIFT_MIN (some context) to DRIFT_MAX (the window is full). The image reaches
+// DRIFT_PAD px lower than that: it is anchored to the bottom of a three-row box that runs below the panel, and the
+// app clips what leaves the panel (the padding below the row is smaller than a row). Tune DRIFT_PAD if the
+// drift floats above the panel's bottom edge (raise it) or is cut (lower it).
+export const DRIFT_MIN = 2
+export const DRIFT_MAX = 14
+export const DRIFT_PAD = 7
+
+export function drift(season: Season, w: number, percent: number | null) {
+  if (season !== 'winter' || percent === null || !(percent > 0)) return null
+  const vis = DRIFT_MIN + (Math.min(100, percent) / 100) * (DRIFT_MAX - DRIFT_MIN)
+  const h = Math.round((vis + DRIFT_PAD) * 10) / 10
+  const r = rng(4242)
+  // A heap's top line: smooth hummocks every ~50 px, a back layer a little higher and fainter
+  const line = (lift: number) => {
+    const step = 50
+    const y = () => lift + r() * Math.min(vis * 0.35, 4)
+    let d = `M0 ${f1(y())}`
+    let x = step
+    d += ` Q${step / 2} ${f1(y())} ${step} ${f1(y())}`
+    for (x = step * 2; x <= w + step; x += step) d += ` T${x} ${f1(y())}`
+    return `${d}V${f1(h)}H0Z`
+  }
+  const body = `<path d="${line(0)}" opacity=".28"/><path d="${line(Math.min(vis * 0.3, 3))}" opacity=".5"/>`
+  return { svg: wrap(season, w, h, body), width: w, height: h }
+}
+
+// Rows of the band's own height the seasonal box spans (one above the row, the row, one below): it reaches the
+// panel's padding, which the row alone does not. The app clips what goes past the panel.
+export const PANEL_ROWS = 3
+export const FIELD_PX = ROW_PX * PANEL_ROWS
+
+// The layers of a season for a band `cells` wide; `percent` is how full the context window is (the drift)
+export function seasonLayers(season: Season, cells: number, percent: number | null = null) {
+  const w = Math.round(cells * CELL_PX)
+  const f = field(season, w, FIELD_PX, PANEL_ROWS)
+  return {
+    field: f.svg, fieldWidth: f.width, fieldHeight: f.height,
+    drift: drift(season, w, percent),
+    left: corner(season, false), right: corner(season, true), cornerWidth: CORNER_PX, height: ROW_PX,
+  }
 }

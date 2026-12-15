@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { SEASONS, activeSeason, parseSeasonMode, seasonField, seasonLayers, seasonOf } from './season'
+import { DRIFT_MAX, DRIFT_PAD, DRIFT_MIN, SEASONS, activeSeason, drift, parseSeasonMode, seasonField, seasonLayers, seasonOf } from './season'
 
 test('seasonOf: the calendar seasons by whole months, December to February is winter', () => {
   const at = (m: number, d = 15) => seasonOf(new Date(2026, m, d))
@@ -60,8 +60,8 @@ test('seasonLayers: a narrow band still gets a few particles, a wide winter band
   const count = (svg: string) => (svg.match(/<animateTransform/g) ?? []).length
   expect(count(seasonLayers('winter', 20).field)).toBeGreaterThanOrEqual(2)
   expect(count(seasonLayers('winter', 100).field)).toBeGreaterThan(20)
-  expect(count(seasonLayers('winter', 2000).field)).toBeLessThanOrEqual(30)
-  expect(count(seasonLayers('spring', 400).field)).toBeLessThanOrEqual(14)
+  expect(count(seasonLayers('winter', 2000).field)).toBeLessThanOrEqual(90)
+  expect(count(seasonLayers('spring', 400).field)).toBeLessThanOrEqual(25)
 })
 
 test('seasonField: the side pane gets snow over its whole area, sparser than the band, spread out and slow', () => {
@@ -79,4 +79,27 @@ test('seasonField: the side pane gets snow over its whole area, sparser than the
   // slow: a fall over the pane takes minutes, not seconds
   const durs = [...f.svg.matchAll(/dur="(\d+)s"/g)].map(m => Number(m[1]))
   expect(Math.min(...durs)).toBeGreaterThan(200)
+})
+
+test('drift: only in winter and only with some context, growing with it, inside its limits', () => {
+  expect(drift('winter', 800, null)).toBeNull()
+  expect(drift('winter', 800, 0)).toBeNull()
+  for (const s of ['spring', 'summer', 'autumn'] as const) expect(drift(s, 800, 50)).toBeNull()
+  const at = (p: number) => drift('winter', 800, p)?.height ?? 0
+  expect(at(1)).toBeGreaterThanOrEqual(DRIFT_MIN + DRIFT_PAD)
+  expect(at(20)).toBeGreaterThan(at(1))
+  expect(at(60)).toBeGreaterThan(at(20))
+  expect(at(100)).toBeLessThanOrEqual(DRIFT_MAX + DRIFT_PAD)
+  expect(at(250)).toBe(at(100))
+  const d = drift('winter', 800, 40)
+  expect(d?.svg).not.toContain('NaN')
+  expect(d?.svg.startsWith('<svg ')).toBe(true)
+})
+
+test('seasonLayers: the band box is three rows tall and carries the drift only in winter, by the context', () => {
+  const w = seasonLayers('winter', 100, 40)
+  expect(w.fieldHeight).toBe(54)
+  expect(w.drift).not.toBeNull()
+  expect(seasonLayers('winter', 100).drift).toBeNull()
+  expect(seasonLayers('spring', 100, 40).drift).toBeNull()
 })
