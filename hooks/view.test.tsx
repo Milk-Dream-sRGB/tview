@@ -194,7 +194,7 @@ test('band: with Svg the icons are drawn as vectors and the presses are kept', (
   const five = button(tree, 'five')
   expect(all(five).some(n => n.type === 'Svg')).toBe(true)
   expect(all(five).filter(n => n.type === 'Text').map(textOf)).toEqual([])
-  expect(five?.props.label).toBe('5-hour limit')
+  expect(five?.props.label).toBe('◔')
   // the context's Button holds its icon alone (0.59.0): the number stands beside it, outside the press block
   expect(all(button(tree, 'ctx')).some(n => n.type === 'Svg')).toBe(true)
   expect(all(button(tree, 'ctx')).filter(n => n.type === 'Text').length).toBe(0)

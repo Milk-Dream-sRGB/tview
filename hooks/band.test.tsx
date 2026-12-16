@@ -70,7 +70,7 @@ test('short goes round: the next message, every message, off', async ($, on) => 
   const kept = engine(on)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   const label = async () => String((await ui.find({ key: 'short' }))?.props.label)
-  expect(await label()).toBe('Short answer: off')
+  expect(await label()).toBe('✧')
   await ui.press({ key: 'short' })
   // the stand-in state above does not redraw the band, so the state is read, not the label
   expect(kept.get('shortMode')?.value).toBe('once')

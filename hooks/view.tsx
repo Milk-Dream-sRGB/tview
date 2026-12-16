@@ -77,17 +77,19 @@ const WEEK_NUMBER_FROM = 0
 
 // A band item. `svg` is the vector icon (desktop), `text` the glyph row drawn when there is no `Svg`.
 // With an icon the item is `value` after an icon box of ICON cells; both widths are counted in cells.
-type Item = { key: string; text: string; color?: string; svg?: string; value?: string; alt?: string; link?: string; dim?: boolean; pad?: boolean; trail?: number }
+type Item = { key: string; text: string; color?: string; svg?: string; value?: string; alt?: string; link?: string; dim?: boolean; pad?: boolean; trail?: number; glyph?: string }
 const DOT_SLOTS = 2
 // 0.54.24: 3 cells for every icon (4 before, 0.54.10): the numbers stood too far from their icons, the limits had it right since 0.54.13
 const ICON = 3
+// The Button's label is one glyph (0.64.2): a surface that paints no card (the home page of a new chat) draws the label
+// alone in the icon's place, and "5-hour limit" ran over its neighbours. The name stays on the Svg's alt.
 // 0.54.25: a value is followed by one more blank than the plain gap, so a number reads with its own icon and not the next one
 // (a dash between two icons belonged to neither). The two limits keep the plain gap.
 const TRAIL = 1
 const trailOf = (key: string, value: string | undefined) => (value && key !== 'five' && key !== 'week' ? TRAIL : 0)
 const withIcon = (key: string, glyphText: string, svg: string, value: string | undefined, alt: string, on: boolean, color?: string, dim?: boolean): Item =>
   on
-    ? { key, text: `${NB.repeat(ICON)}${value ?? ''}${NB.repeat(trailOf(key, value))}`, color, svg: dim ? dimmed(svg) : svg, value, alt, dim, trail: trailOf(key, value) }
+    ? { key, text: `${NB.repeat(ICON)}${value ?? ''}${NB.repeat(trailOf(key, value))}`, color, svg: dim ? dimmed(svg) : svg, value, alt, dim, trail: trailOf(key, value), glyph: [...glyphText][0] }
     : { key, text: glyphText, color, dim }
 // A token item: the number is drawn as long as it is (even gaps), but the item's `text` keeps TOKEN_W cells
 // in reserve, so the fit does not change with the digits (0.54.8: the padding used to be drawn, and the gaps
@@ -197,7 +199,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   // the Button's one child and is drawn in its place, colour kept. The label names the control.
   const press = (it: Item, key: string, onPress: () => void) => (
     <Box key={`${key}-box`} flexShrink={0}>
-      <Button key={key} plain label={Svg && it.svg ? (it.alt ?? it.key) : it.text} onPress={onPress}>
+      <Button key={key} plain label={Svg && it.svg ? (it.glyph ?? it.key) : it.text} onPress={onPress}>
         {Svg && it.svg ? icon({ ...it, key: `${key}c` }) : <Text color={it.dim ? DIM_TEXT : it.color}>{it.text}</Text>}
       </Button>
     </Box>
@@ -208,7 +210,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   const pressIcon = (it: Item, key: string, onPress: () => void) =>
     Svg && it.svg ? (
       <Box key={it.key} columnGap={0} flexShrink={0}>
-        <Button key={key} plain label={it.alt ?? it.key} onPress={onPress}>
+        <Button key={key} plain label={it.glyph ?? it.key} onPress={onPress}>
           {iconBox(it)}
         </Button>
         {it.value ? <Text wrap="truncate" color={it.dim ? DIM_TEXT : it.color}>{it.value}</Text> : null}
