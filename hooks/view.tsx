@@ -6,7 +6,7 @@ import type { CacheState } from './cost'
 import { CACHE_TTL_MS, DOT_GREEN, PALE_ORANGE, PALE_RED, PALE_YELLOW, renewBadge } from './shared'
 import type { ShortMode } from './shared'
 import { agentsIcon, writeIcon, cacheIcon, chatIcon, ctxIcon, fiveIcon, inputIcon, outputIcon, readIcon, resetIcon, shortIcon, stepsIcon, turnsIcon, weekIcon } from './icons'
-import { PANEL_ROWS, driftFill, seasonLayers } from './season'
+import { PANEL_ROWS, groundFill, seasonLayers } from './season'
 import type { Season } from './season'
 import { NB, GAP, SEP_W, isSep, cacheLeft as cacheText, fitRow, fmt, chatCounts, pie, resetLeft, slot } from './layout'
 
@@ -232,14 +232,14 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   // depend on the measured cell width. Nothing in it is pressable.
   const seasonLayer = (season: Season) => {
     if (!Svg) return null
-    const l = seasonLayers(season, width, v.ctx ? driftFill(v.ctx) : null)
+    const l = seasonLayers(season, width, v.ctx ? groundFill(v.ctx) : null)
     // The box starts a row above the band's row and spans PANEL_ROWS rows, so the snow reaches the panel's
     // padding above and below the row; the app clips what goes past the panel. The corner signs stand at the row.
     return (
       <Box key="season" position="absolute" top={-1} left={0} width={width} height={PANEL_ROWS} overflow="hidden">
         {/* isInteractive: the image is drawn in a sandboxed frame where the falling (SMIL) plays; drawn as a plain image it stood still (the user, 2026-12-16) */}
         <Box position="absolute" top={0} left={0}><Svg source={l.field} alt="" width={l.fieldWidth} height={l.fieldHeight} isInteractive /></Box>
-        {l.drift ? <Box position="absolute" bottom={0} left={0}><Svg source={l.drift.svg} alt="" width={l.drift.width} height={l.drift.height} /></Box> : null}
+        {l.ground ? <Box position="absolute" bottom={0} left={0}><Svg source={l.ground.svg} alt="" width={l.ground.width} height={l.ground.height} /></Box> : null}
         {l.left ? <Box position="absolute" top={1} left={0}><Svg source={l.left} alt="" width={l.cornerWidth} height={l.height} /></Box> : null}
         {l.right ? <Box position="absolute" top={1} right={0}><Svg source={l.right} alt="" width={l.cornerWidth} height={l.height} /></Box> : null}
       </Box>

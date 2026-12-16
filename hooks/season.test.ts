@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { DRIFT_MAX, DRIFT_PAD, DRIFT_MIN, SEASONS, activeSeason, drift, driftFill, parseSeasonMode, seasonLayers, seasonOf } from './season'
+import { GROUND_MAX, GROUND_PAD, GROUND_MIN, SEASONS, activeSeason, ground, groundFill, parseSeasonMode, seasonLayers, seasonOf } from './season'
 
 test('seasonOf: the calendar seasons by whole months, December to February is winter', () => {
   const at = (m: number, d = 15) => seasonOf(new Date(2026, m, d))
@@ -52,47 +52,50 @@ test('seasonLayers: the drawing is the same at every redraw; winter is snow only
   expect(seasonLayers('winter', 120).left).toBe('')
   expect(seasonLayers('winter', 120).right).toBe('')
   expect(seasonLayers('spring', 120).left).not.toBe('')
-  // summer's glints stay where they are
-  expect(seasonLayers('summer', 120).field).not.toContain('animateTransform')
+  // summer's glints twinkle where they stand (animate), its motes rise; autumn's leaves and spring's petals tumble
+  expect(seasonLayers('summer', 120).field).toContain('<animate ')
+  expect(seasonLayers('summer', 120).field).toContain('animateTransform')
+  for (const s of ['spring', 'autumn'] as const) expect(seasonLayers(s, 120).field).toContain('type="rotate"')
+  expect(seasonLayers('winter', 120).field).not.toContain('type="rotate"')
 })
 
 test('seasonLayers: a narrow band still gets a few particles, a wide winter band is snowy but capped, the others stay sparse', () => {
-  const count = (svg: string) => (svg.match(/<animateTransform/g) ?? []).length
+  const count = (svg: string) => (svg.match(/type="translate"/g) ?? []).length
   expect(count(seasonLayers('winter', 20).field)).toBeGreaterThanOrEqual(2)
   expect(count(seasonLayers('winter', 100).field)).toBeGreaterThan(20)
   expect(count(seasonLayers('winter', 2000).field)).toBeLessThanOrEqual(90)
   expect(count(seasonLayers('spring', 400).field)).toBeLessThanOrEqual(25)
 })
 
-test('drift: only in winter and only with some context, growing with it (quickly at first), inside its limits', () => {
-  expect(drift('winter', 800, null)).toBeNull()
-  expect(drift('winter', 800, 0)).toBeNull()
-  for (const s of ['spring', 'summer', 'autumn'] as const) expect(drift(s, 800, 0.5)).toBeNull()
-  const at = (f: number) => drift('winter', 800, f)?.height ?? 0
-  expect(at(0.01)).toBeGreaterThanOrEqual(DRIFT_MIN + DRIFT_PAD)
+test('ground: every season has one, with some context, growing with it (quickly at first), inside its limits', () => {
+  expect(ground('winter', 800, null)).toBeNull()
+  expect(ground('winter', 800, 0)).toBeNull()
+  for (const s of SEASONS) expect(ground(s, 800, 0)).toBeNull()
+  const at = (f: number) => ground('winter', 800, f)?.height ?? 0
+  expect(at(0.01)).toBeGreaterThanOrEqual(GROUND_MIN + GROUND_PAD)
   expect(at(0.2)).toBeGreaterThan(at(0.01))
   expect(at(0.6)).toBeGreaterThan(at(0.2))
-  expect(at(1)).toBeLessThanOrEqual(DRIFT_MAX + DRIFT_PAD)
+  expect(at(1)).toBeLessThanOrEqual(GROUND_MAX + GROUND_PAD)
   expect(at(2.5)).toBe(at(1))
   // 300k tokens of a 1M window (30%) must show most of the heap: the percent alone gave a hand's breadth
-  const visible = (f: number) => at(f) - DRIFT_PAD
-  expect(visible(driftFill({ percent: 30, tokens: 300_000 }))).toBeGreaterThan(0.8 * DRIFT_MAX)
-  expect(Math.round(driftFill({ percent: 30 }) * 100)).toBe(30)
-  const d = drift('winter', 800, 0.4)
+  const visible = (f: number) => at(f) - GROUND_PAD
+  expect(visible(groundFill({ percent: 30, tokens: 300_000 }))).toBeGreaterThan(0.8 * GROUND_MAX)
+  expect(Math.round(groundFill({ percent: 30 }) * 100)).toBe(30)
+  const d = ground('winter', 800, 0.4)
   expect(d?.svg).not.toContain('NaN')
   expect(d?.svg.startsWith('<svg ')).toBe(true)
 })
-test('seasonLayers: the band box is three rows tall and carries the drift only in winter, by the context', () => {
+test('seasonLayers: the band box is three rows tall and carries the ground in every season, by the context', () => {
   const w = seasonLayers('winter', 100, 0.4)
   expect(w.fieldHeight).toBe(54)
-  expect(w.drift).not.toBeNull()
-  expect(seasonLayers('winter', 100).drift).toBeNull()
-  expect(seasonLayers('spring', 100, 0.4).drift).toBeNull()
+  expect(w.ground).not.toBeNull()
+  expect(seasonLayers('winter', 100).ground).toBeNull()
+  for (const s of SEASONS) expect(seasonLayers(s, 100, 0.4).ground).not.toBeNull()
 })
 
-test('drift: the heap goes to nothing at both ends, on the floor of the panel, so it ends without a cut', () => {
-  const d = drift('winter', 800, 0.8)!
-  const floor = d.height - DRIFT_PAD
+test('ground (winter): the heap goes to nothing at both ends, on the floor of the panel, so it ends without a cut', () => {
+  const d = ground('winter', 800, 0.8)!
+  const floor = d.height - GROUND_PAD
   const ys = (svg: string) => [...svg.matchAll(/L(\d+) ([\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])] as const)
   const pts = ys(d.svg.split('<path')[2]!)
   const first = pts.find(p => p[0] === 0)!
@@ -103,4 +106,21 @@ test('drift: the heap goes to nothing at both ends, on the floor of the panel, s
   const mid = pts.find(p => p[0] >= 396)!
   expect(floor - mid[1]).toBeGreaterThan(0.4 * floor)
   expect(Math.min(...pts.map(p => p[1]))).toBeGreaterThanOrEqual(0)
+})
+
+test('ground: spring has grass and blossoms, summer water, autumn leaves; each grows with the context and is well-formed', () => {
+  for (const s of ['spring', 'summer', 'autumn'] as const) {
+    const g = ground(s, 800, 0.7)!
+    expect(g.svg).not.toContain('NaN')
+    expect(g.svg.length < 40_000).toBe(true)
+    expect(g.svg).toContain('class="b')
+    expect(ground(s, 800, 1)!.height).toBeGreaterThan(ground(s, 800, 0.05)!.height)
+    // nothing above the image's top
+    const outline = g.svg.replaceAll('M0 -2.6C2.2 -1 2.2 1.6 0 2.6C-2.2 1.6 -2.2 -1 0 -2.6Z', '')
+    const ys = [...outline.matchAll(/[LMQ ](-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map(m => Number(m[2]))
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(-0.1)
+  }
+  expect(ground('spring', 800, 0.7)!.svg).toContain('stroke-linecap="round"')
+  expect((ground('autumn', 800, 0.7)!.svg.match(/<g class=/g) ?? []).length).toBeGreaterThan(8)
+  expect(ground('spring', 800, 0.7)!.svg).toContain('<circle')
 })
