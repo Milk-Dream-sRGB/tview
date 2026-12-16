@@ -176,7 +176,9 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   // The icon's own box, the icon in its centre (0.60.0): the app centres the block of a pressed Button on the box,
   // and an icon left at the box's top left corner stood off that block (the user's screenshots of 0.59.1)
   const iconBox = (it: Item) => (
-    <Box width={ICON} height={1} flexShrink={0} justifyContent="center" alignItems="center">
+    // overflow hidden (0.64.1): where the picture is not drawn (the home page of a new chat) the app shows its alt
+    // text, "5-hour limit", "Context", ..., far wider than 3 cells; it ran over the neighbours. Now it is clipped to the box.
+    <Box width={ICON} height={1} flexShrink={0} justifyContent="center" alignItems="center" overflow="hidden">
       {Svg && it.svg ? <Svg source={it.svg} alt={it.alt ?? ''} width={16} height={16} /> : null}
     </Box>
   )
