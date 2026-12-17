@@ -25,7 +25,7 @@ const input = (over: Partial<BandInput> = {}): BandInput => ({
   ...over,
 })
 const calls: string[] = []
-const acts = { toggleShort: () => void calls.push('short'), open: (l: string) => void calls.push(`open ${l}`), refresh: () => void calls.push('refresh'), openPane: () => void calls.push('pane') }
+const acts = { toggleShort: () => void calls.push('short'), open: (l: string) => void calls.push(`open ${l}`), refresh: () => void calls.push('refresh'), openPane: () => void calls.push('pane'), usage: () => void calls.push('usage') }
 const draw = (over: Partial<BandInput> = {}) => renderBand(fakeUi, input(over), acts)
 
 test('band: every item of a roomy band is drawn with its value', () => {
@@ -33,7 +33,7 @@ test('band: every item of a roomy band is drawn with its value', () => {
   for (const want of ['◔ 25%', '↺ 2', '○ 106k', '⋯ 17', '◉ 825k', '✎ 10k', '↓ 5k', '△ 50', '◑ 62%']) {
     expect(texts).toContain(want.replace(/ /g, ' '))
   }
-  expect(buttons(draw()).map(b => b.props.key)).toEqual(['five', 'short', 'ctx'])
+  expect(buttons(draw()).map(b => b.props.key).sort()).toEqual(['ctx', 'five', 'short', 'week'])
   expect(texts).toContain('≡ 68/19')
 })
 
@@ -50,11 +50,12 @@ test('band: new input shows only when it is unusually large, requests of the tur
   expect(found('⋯', tk(4, 1))).toBe('⋯ 1')
 })
 
-test('band: pressing the 5-hour limit refreshes the limits, the weekly one is not a button', () => {
+test('band: pressing the 5-hour limit refreshes the limits, the weekly one runs /usage', () => {
   calls.length = 0
   ;(button(draw(), 'five')?.props.onPress as () => void)()
-  expect(button(draw(), 'week')).toBeUndefined()
   expect(calls).toEqual(['refresh'])
+  ;(button(draw(), 'week')?.props.onPress as () => void)()
+  expect(calls).toEqual(['refresh', 'usage'])
 })
 
 test('band: the context opens the pane, and the price of the next request stands beside it', () => {
@@ -204,7 +205,7 @@ test('band: with Svg the icons are drawn as vectors and the presses are kept', (
   expect(shown(tree)).toContain('62%')
   // the countdown and the cache timer have no digits any more
   expect(shown(tree).some(t => /^[↺△]/.test(t))).toBe(false)
-  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'ctx'])
+  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'ctx', 'week'])
   calls.length = 0
   ;(button(tree, 'short')?.props.onPress as () => void)()
   expect(calls).toEqual(['short'])
@@ -220,7 +221,7 @@ test('band: the context icon turns pale orange from 200k and red from 400k, the 
 })
 
 test('band: the snowflake is not a button, and without Svg the cache stays a plain glyph', () => {
-  expect(buttons(draw()).map(b => b.props.key)).toEqual(['five', 'short', 'ctx'])
+  expect(buttons(draw()).map(b => b.props.key)).toEqual(['five', 'short', 'ctx', 'week'])
 })
 
 test('band: the token icons do not come and go with the digits of the numbers', () => {
@@ -270,7 +271,7 @@ test('band: the season lies under the row, first among the siblings, drawn in a 
   expect(first?.props.overflow).toBe('hidden')
   expect(first?.props.top).toBe(-1)
   expect(first?.props.height).toBe(3)
-  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'ctx'])
+  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'ctx', 'week'])
   // no season, no images; without Svg (the terminal) nothing is drawn either
   expect(seasonImages(renderBand(withSvg, input(), acts)).length).toBe(0)
   expect(all(renderBand(fakeUi, input({ season: 'winter' }), acts)).some(n => n.props.key === 'season')).toBe(false)

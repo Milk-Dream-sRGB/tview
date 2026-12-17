@@ -56,7 +56,7 @@ test('the band draws on the desktop and the terminal, and its buttons press', as
     const ui = await $.ui.mount({ ...BAND, surface })
     expect(await ui.drawn()).toBeDefined()
     const keys = (await ui.findAll({ type: 'Button' })).map(b => b.key)
-    expect(keys).toEqual(['five', 'short', 'ctx', 'go0'])
+    expect(keys).toEqual(['five', 'short', 'ctx', 'go0', 'week'])
     // on the desktop the pressed items are cards: the vector icon lies inside the Button
     if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).length).toBeGreaterThan(5)
     // a press lands on the Button that holds the icon and its value

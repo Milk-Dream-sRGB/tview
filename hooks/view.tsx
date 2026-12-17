@@ -35,7 +35,7 @@ export type BandInput = {
 }
 // `Svg` exists on the desktop only; without it the glyph in `text` is drawn
 type BandUi = ClientElements & { Svg?: ElementConstructor<SvgProps> }
-type BandActions = { toggleShort: () => void; open: (link: string) => void; refresh: () => void; openPane: () => void }
+type BandActions = { toggleShort: () => void; open: (link: string) => void; refresh: () => void; openPane: () => void; usage: () => void }
 
 // 5-hour limit: green up to 5% (a fresh window), the usual colour from 6 to 95, red from 96
 const alert = (p: number) => (Math.round(p) >= 96 ? PALE_RED : Math.round(p) <= 5 ? DOT_GREEN : undefined)
@@ -222,6 +222,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
     isSep(it) || it.pad ? <Box key={it.key} width={[...it.text].length} height={1} />
     : it.key === 'short' ? press(it, 'short', act.toggleShort)
     : it.key === 'five' ? pressIcon(it, 'five', act.refresh)
+    : it.key === 'week' ? pressIcon(it, 'week', act.usage)
     : it.key === 'ctx' ? pressIcon(it, 'ctx', act.openPane)
     : it.link ? press(it, `go${it.key}`, () => act.open(it.link as string))
     : it.key === 'next' ? (

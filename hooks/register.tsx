@@ -652,6 +652,8 @@ export const register: Register = on => {
       // The limits are shared by all chats: pressing one takes the last reading any chat saved
       refresh: () => void refreshLimits($).catch(() => undefined),
       openPane: () => void guarded($, 'open', () => $.ui.open({ id: PANE, title: 'tview' })),
+      // The weekly limit runs the app's own /usage, as if it were typed
+      usage: () => void guarded($, 'open', () => $.command.run({ command: 'usage' })),
       // Windows sets OS=Windows_NT; macOS does not set it. If `OS` is not given, the Windows variables
       // tell the same (`ComSpec`, `SystemRoot`); a failed start is kept for /tview debug, not thrown
       open: link => void guarded($, 'open', async () => {
