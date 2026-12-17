@@ -144,6 +144,21 @@ async function seedLimits($: EngineInterface) {
   if (w && differs(await read($, week), w)) await update($, week, () => w)
 }
 
+// A press on the 5-hour limit or "Refresh": ask the engine for the limits it knows right now (what the app itself
+// has measured) and take them, and keep them for the other chats. Only when it has none, take the last
+// reading any chat saved, as before. Pressing used to read the saved record alone, which a chat writes only after
+// its own turn, so a fresher figure in Usage never arrived.
+async function refreshLimits($: EngineInterface) {
+  const u = await $.session.usage().catch(() => null)
+  const f = u ? toLimit(u.rateLimits.find(r => r.kind === 'five_hour')) : null
+  const w = u ? toLimit(u.rateLimits.find(r => r.kind === 'seven_day')) : null
+  if (!f && !w) return restoreLimits($)
+  if (f && differs(await read($, five), f)) await update($, five, () => f)
+  if (w && differs(await read($, week), w)) await update($, week, () => w)
+  const saved = (await $.store.get('last:limits').catch(() => undefined)) as { five?: Limit | null; week?: Limit | null } | undefined
+  await $.store.set('last:limits', { five: f ?? saved?.five ?? null, week: w ?? saved?.week ?? null }).catch(() => undefined)
+}
+
 // The context the way the app's own "Context window" line counts it: the whole window by category (system
 // prompt, tools, messages), estimated locally. The plain `context.tokens` is not used here: right after a
 // compaction it covers the messages only (10k where the app says 69k). Sets ctx; with no figure it clears it
@@ -591,7 +606,7 @@ export const register: Register = on => {
       agents: list.map(a => ({ id: a.id, description: a.description, type: a.type, status: a.status, model: a.model, tokens: a.tokenCount, usd: a.cost?.usd })),
     }, {
       setShort: m => void setShort($, m).catch(() => undefined),
-      refresh: () => void restoreLimits($).catch(() => undefined),
+      refresh: () => void refreshLimits($).catch(() => undefined),
       // Puts the agent's transcript in the main view, as the app's own tasks list does
       openAgent: id => void guarded($, 'open', () => $.ui.view({ agentId: id })),
       toggleHelp: () => void update($, paneHelp, v => !v).catch(() => undefined),
@@ -635,7 +650,7 @@ export const register: Register = on => {
     const band = renderBand({ ...ui, Svg: 'Svg' in ui ? ui.Svg : undefined } as never, data, {
       toggleShort: () => void pressShort($).catch(() => undefined),
       // The limits are shared by all chats: pressing one takes the last reading any chat saved
-      refresh: () => void restoreLimits($).catch(() => undefined),
+      refresh: () => void refreshLimits($).catch(() => undefined),
       openPane: () => void guarded($, 'open', () => $.ui.open({ id: PANE, title: 'tview' })),
       // Windows sets OS=Windows_NT; macOS does not set it. If `OS` is not given, the Windows variables
       // tell the same (`ComSpec`, `SystemRoot`); a failed start is kept for /tview debug, not thrown
