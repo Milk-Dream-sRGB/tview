@@ -66,6 +66,17 @@ test('the band draws on the desktop and the terminal, and its buttons press', as
   }
 })
 
+test('the home page of a new chat: the engine names the place, the pictures stand outside the Buttons', async ($, on) => {
+  const kept = engine(on)
+  const ui = await $.ui.mount({ ...BAND, requestId: 'above-prompt-draft', surface: 'desktop' })
+  const buttons = await ui.findAll({ type: 'Button' })
+  expect(buttons.map(b => b.key)).toEqual(['five', 'short', 'ctx', 'go0', 'week'])
+  for (const b of buttons) expect(b.props.label).toBe('\u2800')
+  await ui.press({ key: 'short' })
+  expect(kept.get('shortMode')?.value).toBe('once')
+  await ui.unmount()
+})
+
 test('short goes round: the next message, every message, off', async ($, on) => {
   const kept = engine(on)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })

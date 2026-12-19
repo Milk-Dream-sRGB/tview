@@ -290,3 +290,19 @@ test('band: a very small window keeps the two limits and every pressable item st
     expect(holder).toBeDefined()
   }
 })
+
+test('band: on the home page of a new chat no picture sits inside a Button, and every press still works', () => {
+  const Svg = (p: object) => ({ type: 'Svg', props: p, children: [] })
+  const tree = renderBand({ ...(fakeUi as object), Svg } as never, input({ isDraft: true }), acts)
+  const pressable = buttons(tree)
+  expect(pressable.map(b => b.props.key).sort()).toEqual(['ctx', 'five', 'short', 'week'])
+  for (const b of pressable) {
+    expect(all(b).filter(n => n.type === 'Svg').length).toBe(0)
+    expect(b.props.label).toBe('\u2800')
+  }
+  const alts = all(tree).filter(n => n.type === 'Svg').map(n => String(n.props.alt))
+  for (const alt of ['5-hour limit', 'Context', 'Short answer: off', 'Weekly limit']) expect(alts).toContain(alt)
+  calls.length = 0
+  for (const key of ['five', 'week', 'ctx', 'short']) (button(tree, key)?.props.onPress as () => void)()
+  expect(calls).toEqual(['refresh', 'usage', 'pane', 'short'])
+})

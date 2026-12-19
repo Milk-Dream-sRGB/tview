@@ -32,6 +32,8 @@ export type BandInput = {
   cache?: CacheState | null
   // The seasonal drawing under the row (0.61.0); null or absent: none
   season?: Season | null
+  // The band is drawn on the home page of a new chat (0.64.5), where a Button keeps its label and loses its picture
+  isDraft?: boolean
 }
 // `Svg` exists on the desktop only; without it the glyph in `text` is drawn
 type BandUi = ClientElements & { Svg?: ElementConstructor<SvgProps> }
@@ -59,6 +61,12 @@ const FRESH_SHOWN_FROM = 50
 
 // `≈` is drawn wider than a cell on the desktop: without spare cells the figure was cut to `≈...` (0.55.0)
 const NEXT_SPARE = 2
+
+// The home page of a new chat (app 19.39161): the app strips every picture inside a Button and draws the label in its
+// place, so the pressable icons came out as the old glyphs. There the icon is drawn beside the Button instead, and the
+// Button lies over it with a label that shows nothing (U+2800: a plain or non-breaking space would be trimmed).
+export const DRAFT_BAND = 'above-prompt-draft'
+const BLANK = '\u2800'
 
 // Margin against a band that is narrower than it reports
 const MARGIN = 2
@@ -197,7 +205,18 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   // (0.57.0). With the icon it is a card (engine 2.1.345): the app grows its own press zone around the card, so
   // icon and value are pressed and lit together, and nothing lies over the icon. Without `Svg` the glyph text is
   // the Button's one child and is drawn in its place, colour kept. The label names the control.
-  const press = (it: Item, key: string, onPress: () => void) => (
+  const over = (key: string, onPress: () => void) => (
+    <Box position="absolute" top={0} left={0} width={ICON} height={1} justifyContent="center">
+      <Button key={key} plain label={BLANK} onPress={onPress} />
+    </Box>
+  )
+  const draftPress = (it: Item, key: string, onPress: () => void) => (
+    <Box key={`${key}-box`} flexShrink={0}>
+      {icon({ ...it, key: `${key}c` })}
+      {over(key, onPress)}
+    </Box>
+  )
+  const press = (it: Item, key: string, onPress: () => void) => v.isDraft && Svg && it.svg ? draftPress(it, key, onPress) : (
     <Box key={`${key}-box`} flexShrink={0}>
       <Button key={key} plain label={Svg && it.svg ? (it.glyph ?? it.key) : it.text} onPress={onPress}>
         {Svg && it.svg ? icon({ ...it, key: `${key}c` }) : <Text color={it.dim ? DIM_TEXT : it.color}>{it.text}</Text>}
@@ -208,7 +227,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   // (0.59.0 the context, 0.59.1 the 5-hour limit too). The card around icon and number looked bad (the user's
   // screenshots): the app's block took in the number. The icon alone gets the same small block as `short`.
   const pressIcon = (it: Item, key: string, onPress: () => void) =>
-    Svg && it.svg ? (
+    Svg && it.svg && !v.isDraft ? (
       <Box key={it.key} columnGap={0} flexShrink={0}>
         <Button key={key} plain label={it.glyph ?? it.key} onPress={onPress}>
           {iconBox(it)}

@@ -10,7 +10,7 @@ import { activeSeason, parseSeasonMode } from './season'
 import type { SeasonMode } from './season'
 import { helpText } from './help'
 import { plural } from './words'
-import { bandInfo, renderBand } from './view'
+import { DRAFT_BAND, bandInfo, renderBand } from './view'
 import { renderCard } from './card'
 import { cacheMsLeft, isWarm, resendTokens } from './cost'
 import { renderPane } from './pane'
@@ -643,6 +643,7 @@ export const register: Register = on => {
       model: await $.session.model().catch(() => null),
       cache: await read($, cache),
       season: activeSeason(await read($, seasonMode), new Date((await read($, now)) || Date.now())),
+      isDraft: e.requestId === DRAFT_BAND,
     }
     // For /tview debug: the width the app gave the band and what of it was kept
     const info = bandInfo(data, 'Svg' in ui && ui.Svg !== undefined)
