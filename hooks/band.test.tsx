@@ -77,6 +77,17 @@ test('the home page of a new chat: the engine names the place, the pictures stan
   await ui.unmount()
 })
 
+test('the /usage answer is drawn as a card, an unknown text is left to the app', async ($, on) => {
+  engine(on)
+  const mount = (text: string) => $.ui.mount({ plugin: 'tview', component: 'CommandOutput', props: { command: 'usage', args: '', text, isErrored: false }, surface: 'desktop' })
+  const card = await mount('Current session: 17% used · 56m of 5h · resets Dec 19, 4:10pm (Europe/Moscow)')
+  expect((await card.findAll({ type: 'Svg' })).length).toBe(1)
+  await card.unmount()
+  const plain = await mount('Total cost: $0.42')
+  expect((await plain.findAll({ type: 'Svg' })).length).toBe(0)
+  await plain.unmount()
+})
+
 test('short goes round: the next message, every message, off', async ($, on) => {
   const kept = engine(on)
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })

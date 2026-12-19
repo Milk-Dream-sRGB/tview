@@ -49,6 +49,10 @@ The grey `≈` figure beside the context is what the next request takes of the 5
 
 Pressing the context icon opens a side pane of five cards. **Chat**: the model, the context with its bar, the cache with its minutes and why it missed the last time it did (as the engine names it: the model changed, the hour ran out, the chat was compacted, ...), and what the whole chat has cost at API prices (the engine's own sum). **Next request**: a table of what sending the chat again takes now and if the cache cools, in the 5-hour limit, the week and dollars; «How it is counted» unfolds the explanation. **Limits**: each limit's bar (grey what is used, bright what the request adds, orange what a cooled cache would add) with the time to its reset, and a button that takes the newest reading. **Short answers**: three buttons, off, one answer, always. **Agents**: running ones first, each with its type, model, tokens and cost; pressing one shows its transcript in the main view. The bars follow the pane's width. Two buttons at the top, RU and EN, switch the pane between Russian and English; the choice is kept for every chat. When the desktop minimizes the pane it shows two lines: the 5-hour limit with the next request's share, the cache and the week.
 
+## The /usage card
+
+The app's own `/usage` answer is drawn as a card: each limit with its percent, a bar and the time of its reset, and the breakdown below. It is made from the text the app printed, so an older answer in the chat keeps its figures. The language is the side pane's (RU or EN). If the app changes the wording and the card does not recognise it, the app's plain text is shown. Pressing the weekly limit runs the same command.
+
 ## Statistics
 
 The mod quietly collects numbers (numbers only, message text is never stored) and shows them on `/tview` as a card right in the chat, with a `copy` button. They live in the mod's own store under `stat:…` keys, apart from what the band shows. History starts the day the collector was switched on (the last row of the card says «since»); while the app is closed the mod sees nothing.

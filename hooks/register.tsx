@@ -14,6 +14,7 @@ import { DRAFT_BAND, bandInfo, renderBand } from './view'
 import { renderCard } from './card'
 import { cacheMsLeft, isWarm, resendTokens } from './cost'
 import { renderPane } from './pane'
+import { parseUsage, renderUsage } from './usage'
 
 // The only module the mod names, so it is the only place that registers hooks and the only one that
 // holds `$` (the validator lets `$` go only to functions of the same file). Everything else is pure and
@@ -21,6 +22,7 @@ import { renderPane } from './pane'
 //   view.tsx    the band as a tree        card.tsx   the /tview card as a tree
 //   stats.ts    statistics and digest     layout.ts  widths, formats, what to drop
 //   cost.ts     the price of the next request   pane.tsx  the side pane as a tree
+//   usage.tsx   the app's /usage as a card
 //   help.ts     the text of /tview help   shared.ts  the colours, the short prompt, the cache TTL
 
 const five = atom({ plugin: 'tview', key: 'five' } as const, null)
@@ -568,6 +570,14 @@ export const register: Register = on => {
     if (e.props.isErrored || start < 0) return next(e)
     const text = e.props.text.slice(start)
     return renderCard($.ui.resolve(e) as never, text, press => void $.ui.copy({ text, surface: press.surface }))
+  })
+
+  // The app's own /usage as a card (0.65.0), in the language of the side pane; anything not recognised stays the app's
+  on('ui.render', { component: 'CommandOutput', props: { command: 'usage' } }, async ($, e, next) => {
+    const usage = e.props.isErrored ? null : parseUsage(e.props.text)
+    if (!usage) return next(e)
+    const ui = $.ui.resolve(e)
+    return renderUsage({ ...ui, Svg: 'Svg' in ui ? ui.Svg : undefined } as never, usage, await read($, paneLang))
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
