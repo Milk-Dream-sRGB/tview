@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { BODY, GLASSES, HAT_ROWS, HEART, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SPRITE_H, SPRITE_W, TIE, buildPlan, hatPixels, laptopPixels, moodOf, parseMascotMode, poseAt, reactionPose, snowmanPixels, workPose } from './mascot'
+import { BODY, GLASSES, HAT_ROWS, HEART, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SPRITE_H, SPRITE_W, TIE, buildPlan, hatPixels, laptopPixels, moodOf, parseMascotMode, poseAt, reactionPose, snowmanPixels, stowPose, workPose } from './mascot'
 import type { Mood, Pixel } from './mascot'
 import type { Season } from './season'
 
@@ -106,14 +106,27 @@ test('mascot: tired and overloaded look and move differently from calm', () => {
   expect(sample(loaded)).toBeGreaterThan(sample(calm))
 })
 
-test('mascot: working types at the laptop, faster when overloaded', () => {
-  const frames = (hurry: boolean) => new Set(Array.from({ length: 40 }, (_, i) => workPose(i * 0.05, hurry).laptop)).size
+test('mascot: it takes the laptop out of its pocket, opens it, types, and puts it away', () => {
+  // out of the pocket, then the lid, then typing
+  expect(workPose(0.1).laptopFly).toBeGreaterThan(0)
+  expect(workPose(0.1).laptopFly).toBeLessThan(1)
+  expect(workPose(0.1).laptopOpen).toBe(0)
+  expect(workPose(1.0).laptopOpen).toBeGreaterThan(0)
+  expect(workPose(1.0).laptopOpen).toBeLessThan(1)
+  expect(workPose(2).laptopOpen).toBe(1)
+  const frames = (hurry: boolean) => new Set(Array.from({ length: 60 }, (_, i) => workPose(2 + i * 0.05, hurry).laptop)).size
   expect(frames(false)).toBe(3)
-  const calm = workPose(0.35, false)
-  expect(calm.laptop).toBeGreaterThanOrEqual(0)
   expect(workPose(0, true).sweat).toBe(true)
   // the hurry changes frame sooner
-  expect(workPose(0.2, true).laptop).not.toBe(workPose(0.2, false).laptop)
+  expect(workPose(2.2, true).laptop).not.toBe(workPose(2.2, false).laptop)
+  // a spell of 9 s ends with the lid closing and the laptop going back in
+  expect(workPose(8.2, false, 9).laptopOpen).toBeLessThan(1)
+  expect(workPose(8.99, false, 9).laptopFly).toBeLessThan(0.1)
+  expect(workPose(9, false, 9).laptop).toBe(-1)
+  // after a real turn it is put away in a second
+  expect(stowPose(0.1).laptopOpen).toBeLessThan(1)
+  expect(stowPose(0.9).laptopFly).toBeLessThan(0.5)
+  expect(stowPose(1.2)).toEqual({})
 })
 
 test('mascot: a click tips it over, lying dizzy, then it gets up; or startles; or dances', () => {
@@ -133,6 +146,10 @@ test('mascot: the drawing is a set of well formed pixels in Claude\'s colours, a
   expect(BODY.length).toBeGreaterThan(20)
   wellFormed([...BODY, ...HEART, ...GLASSES, ...TIE])
   for (const f of [0, 1, 2]) wellFormed(laptopPixels(f))
+  wellFormed(laptopPixels(0, 0))
+  // the lid grows with `open`, and its back (an orange mark) faces us only when it is up
+  expect(laptopPixels(0, 0.5).some(p => p.color === '#d97757')).toBe(false)
+  expect(laptopPixels(0, 1).some(p => p.color === '#d97757')).toBe(true)
   for (const st of [1, 2, 3, 4]) wellFormed(snowmanPixels(st))
   expect(snowmanPixels(4).length).toBeGreaterThan(snowmanPixels(1).length)
   for (const p of BODY) expect(p.c + p.w).toBeLessThanOrEqual(SPRITE_W)
@@ -143,11 +160,14 @@ test('mascot: the drawing is a set of well formed pixels in Claude\'s colours, a
     // a hat is not taller than the room kept for it
     for (const p of hatPixels(s)) expect(p.r).toBeGreaterThanOrEqual(-HAT_ROWS)
   }
-  // the winter hat is wider than the carton and in the orange and cream of Claude
+  // the winter hat is the crab's: a snug blue beanie with a cream ribbed cuff and a pompom, no wider than the carton; the scarf is below the mouth
   const w = hatPixels('winter')
-  expect(Math.max(...w.map(p => p.w))).toBeGreaterThan(SPRITE_W)
-  expect(w.some(p => p.color === '#d97757')).toBe(true)
-  expect(w.some(p => p.color === '#f5f1e8')).toBe(true)
+  expect(Math.max(...w.map(p => p.w))).toBeLessThanOrEqual(SPRITE_W)
+  expect(w.some(p => p.color === '#3f6fd0')).toBe(true)
+  expect(w.some(p => p.color === '#eaf3fc')).toBe(true)
+  const scarf = w.filter(p => p.r >= 9)
+  expect(scarf.length).toBeGreaterThan(1)
+  for (const p of scarf) expect(p.r).toBeGreaterThan(8)
 })
 
 test('mascot: the setting is on, quiet or off', () => {

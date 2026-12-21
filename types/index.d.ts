@@ -10,7 +10,7 @@ declare module 'claude-code' {
       week: Limit | null
       ctx: { percent: number; tokens?: number } | null
       tokens: Tokens | null
-      cache: { expiresAt?: number; ttl: '5m' | '1h'; recache?: number; miss?: string[] } | null; now: number; shortMode: 'off' | 'once' | 'always'; spent: number | null; paneHelp: boolean; paneLang: 'ru' | 'en'; seasonMode: 'auto' | 'off' | 'winter' | 'spring' | 'summer' | 'autumn'; mascotMode: 'on' | 'off'; renewDay: number | null; images: number | null; turns: number | null; agents: string[]; others: { at: number; link: string }[]; watched: { five?: { id: string; pct: number }; week?: { id: string; pct: number } } | null; trouble: { others?: string; stats?: string; open?: string }
+      cache: { expiresAt?: number; ttl: '5m' | '1h'; recache?: number; miss?: string[] } | null; now: number; shortMode: 'off' | 'once' | 'always'; spent: number | null; paneHelp: boolean; paneLang: 'ru' | 'en'; seasonMode: 'auto' | 'off' | 'winter' | 'spring' | 'summer' | 'autumn'; mascotMode: 'on' | 'quiet' | 'off'; bodyCols: number; renewDay: number | null; images: number | null; turns: number | null; agents: string[]; others: { at: number; link: string }[]; watched: { five?: { id: string; pct: number }; week?: { id: string; pct: number } } | null; trouble: { others?: string; stats?: string; open?: string }
     }
   }
 }

@@ -89,13 +89,19 @@ const MOUTH: Record<Mouth, Pixel[]> = {
 export const eyesPixels = (e: Eyes) => EYES[e]
 export const mouthPixels = (m: Mouth) => MOUTH[m]
 
-// What it wears in each season: wide and low, in Claude's colours (rows above the sprite are negative)
+// What it wears in each season (rows above the sprite are negative). The winter hat is the crab's: a knitted blue beanie
+// with lighter stripes, a ribbed cream cuff and a small pompom, sitting snug on the head; the scarf is below the mouth
+const BLUE = '#3f6fd0'
+const BLUE_L = '#7fa8ee'
+const KNIT = '#eaf3fc'
+const RIB = '#cfe0f5'
+const RED = '#d9534f'
 const HAT: Record<Season, Pixel[]> = {
-  // a beanie with a deep cuff and a pompom, and a striped scarf with a tail
   winter: [
-    px(4, -5, 2, 2, CREAM), px(2, -4, 6, 1, ORANGE), px(1, -3, 8, 1, ORANGE), px(0, -2, 10, 1, ORANGE), px(0, -1, 10, 1, DEEP),
-    px(-1, 0, 12, 1, CREAM), px(-1, 1, 12, 1, CREAM_SHADE),
-    px(-1, 3, 12, 1, ORANGE), px(-1, 4, 12, 1, CREAM), px(-1, 5, 2, 4, ORANGE), px(-1, 9, 2, 1, CREAM),
+    px(4, -5, 2, 2, KNIT),
+    px(3, -4, 4, 1, BLUE), px(2, -3, 6, 1, BLUE_L), px(1, -2, 8, 1, BLUE), px(0, -1, 10, 1, BLUE_L),
+    px(0, 0, 10, 2, KNIT), px(1, 0, 1, 2, RIB), px(3, 0, 1, 2, RIB), px(5, 0, 1, 2, RIB), px(7, 0, 1, 2, RIB),
+    px(0, 9, 10, 1, RED), px(0, 10, 10, 1, KNIT), px(0, 11, 2, 1, RED), px(0, 12, 2, 1, KNIT),
   ],
   spring: [px(0, -2, 2, 2, '#f0a6bf'), px(4, -3, 2, 2, '#f5d76e'), px(8, -2, 2, 2, '#f0a6bf'), px(2, -1, 2, 1, '#6aa86a'), px(6, -1, 2, 1, '#6aa86a'), px(1, 0, 8, 1, '#6aa86a')],
   summer: [px(3, 5, 3, 2, '#1b1f2a'), px(6, 5, 3, 2, '#1b1f2a'), px(2, 5, 1, 1, '#1b1f2a'), px(9, 5, 1, 1, '#1b1f2a'), px(4, 5, 1, 1, '#6f819f')],
@@ -128,19 +134,25 @@ export const STARS: Pixel[][] = [
 ]
 export const CHILL: Pixel[] = [px(-3, 5, 1, 3, '#9fd0ff'), px(-5, 6, 1, 2, '#9fd0ff'), px(12, 5, 1, 3, '#9fd0ff'), px(14, 6, 1, 2, '#9fd0ff')]
 
-// The laptop: 14 by 10 pixels, three frames of what the screen shows (Claude's orange lines being written)
-const SCREEN = '#1e2430'
-const FRAME = '#3a4150'
+// The laptop, seen from behind: its screen faces the carton, so we see the back of the lid with an orange mark, and
+// bits of code that fly up as it types. 14 by 10 pixels; `open` (0 to 1) is how far the lid is up
+const LID = '#4a5263'
 const BASE = '#aab4c4'
 export const LAPTOP_W = 14
 export const LAPTOP_H = 10
-export const laptopPixels = (frame: number): Pixel[] => {
-  const lines = [
-    [px(2, 2, 5, 1, ORANGE), px(2, 4, 3, 1, CREAM)],
-    [px(2, 2, 7, 1, ORANGE), px(2, 4, 5, 1, CREAM), px(2, 6, 2, 1, ORANGE)],
-    [px(2, 2, 9, 1, ORANGE), px(2, 4, 7, 1, CREAM), px(2, 6, 6, 1, ORANGE), px(9, 6, 1, 1, W)],
-  ][((frame % 3) + 3) % 3] as Pixel[]
-  return [px(0, 0, 14, 8, FRAME), px(1, 1, 12, 6, SCREEN), ...lines, px(-1, 8, 16, 2, BASE)]
+export const laptopPixels = (frame: number, open = 1): Pixel[] => {
+  const lid = Math.max(1, Math.round(8 * open))
+  const out = [px(0, 8 - lid, 14, lid, LID), px(-1, 8, 16, 2, BASE)]
+  if (open >= 1) {
+    out.push(px(6, 3, 2, 2, ORANGE))
+    const code = [
+      [px(2, -2, 1, 1, ORANGE), px(9, -4, 1, 1, KNIT)],
+      [px(5, -3, 1, 1, KNIT), px(11, -2, 1, 1, ORANGE)],
+      [px(8, -2, 1, 1, ORANGE), px(3, -4, 1, 1, KNIT)],
+    ][((frame % 3) + 3) % 3] as Pixel[]
+    out.push(...code)
+  }
+  return out
 }
 
 // The snowman (winter): built in stages, ground to head. Rows are from its top; e eye, a carrot, u button, k hat
@@ -230,8 +242,11 @@ export type Pose = {
   lean: number
   // 0 none, else the frame (1 or 2) of dizzy stars
   stars: 0 | 1 | 2
-  // The laptop frame, or -1; glasses and tie go with it
+  // The laptop: the typing frame (or -1 while it is in the pocket), how far it has flown out (0 pocket, 1 on the ground)
+  // and how far its lid is up; glasses and tie go with the open lid
   laptop: number
+  laptopFly: number
+  laptopOpen: number
   shiver: boolean
   // The snowman standing near: its centre column and stage (0 none)
   snow: { x: number; stage: number } | null
@@ -247,8 +262,8 @@ const HALF = (SPRITE_W * PX_W) / 2 // half of the carton's width in columns
 
 // The timeline for a region `columns` wide: where it is and what it does at every second of one loop
 export function buildPlan(columns: number, mood: Mood, season: Season | null = null): Plan {
-  const lo = HALF + 0.4
-  const hi = Math.max(lo + 1, columns - HALF - 0.4)
+  const lo = HALF + 1
+  const hi = Math.max(lo + 1, columns - HALF - 1)
   const xAt = (fr: number) => lo + (hi - lo) * fr
   const slots: Slot[] = []
   let snow: Plan['snow'] = null
@@ -274,7 +289,7 @@ export function buildPlan(columns: number, mood: Mood, season: Season | null = n
         x1 = x + dir * 3.8
       }
       slots.push({ kind: a.kind, t0: t, d, x0: x, x1, dir, speed: 0 })
-      if (a.kind === 'build') snow = { x: x + (x < columns / 2 ? 2.6 : -2.6), t0: t, d }
+      if (a.kind === 'build') snow = { x: Math.max(1.5, Math.min(columns - 1.5, x + (x < columns / 2 ? 2.6 : -2.6))), t0: t, d }
       t += d
       x = x1
     }
@@ -284,7 +299,7 @@ export function buildPlan(columns: number, mood: Mood, season: Season | null = n
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 const hopAt = (u: number, every: number, h: number) => Math.abs(Math.sin((Math.PI * u) / every)) * h
-const NONE = { lying: 0 as const, lean: 0, stars: 0 as const, laptop: -1, shiver: false, snow: null, ice: null }
+const NONE = { lying: 0 as const, lean: 0, stars: 0 as const, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, snow: null, ice: null }
 
 // The pose at `time` seconds into the loop (any number: it wraps)
 export function poseAt(plan: Plan, time: number): Pose {
@@ -339,7 +354,7 @@ export function poseAt(plan: Plan, time: number): Pose {
       p.mouth = 'open'
       break
     case 'work':
-      Object.assign(p, workPose(u, plan.mood === 2))
+      Object.assign(p, workPose(u, plan.mood === 2, s.d))
       break
     case 'cheer':
       p.lift = hopAt(u, 0.55, 0.3)
@@ -367,10 +382,34 @@ export function poseAt(plan: Plan, time: number): Pose {
   return p
 }
 
-// At the laptop: glasses and tie on, typing, the lift of a key now and then (faster when overloaded)
-export function workPose(u: number, hurry = false): Partial<Pose> {
+// At the laptop: it takes it out of its pocket (0.8 s), opens it (0.4 s), puts on glasses and a tie, types, and at the end
+// of a spell of length `d` closes it and puts it away. A turn that is still running has no end (`d` null).
+export function workPose(u: number, hurry = false, d: number | null = null): Partial<Pose> {
+  let fly = clamp01(u / 0.8)
+  let open = clamp01((u - 0.8) / 0.4)
+  if (d !== null && u > d - 1) {
+    const q = u - (d - 1)
+    open = Math.min(open, 1 - clamp01(q / 0.4))
+    fly = Math.min(fly, 1 - clamp01((q - 0.4) / 0.6))
+  }
   const beat = hurry ? 0.14 : 0.3
-  return { laptop: Math.floor(u / beat) % 3, lift: Math.floor(u / beat) % 2 === 0 ? 0 : 0.04, eyes: 'open', mouth: 'flat', sweat: hurry }
+  const typing = open >= 1
+  return {
+    laptop: fly > 0 ? (typing ? Math.floor(u / beat) % 3 : 0) : -1,
+    laptopFly: fly,
+    laptopOpen: open,
+    lift: typing && Math.floor(u / beat) % 2 === 1 ? 0.04 : 0,
+    eyes: 'open',
+    mouth: 'flat',
+    sweat: hurry,
+  }
+}
+
+// The laptop being put away `s` seconds after a turn ended
+export function stowPose(s: number): Partial<Pose> {
+  const open = 1 - clamp01(s / 0.4)
+  const fly = 1 - clamp01((s - 0.4) / 0.6)
+  return fly > 0 ? { laptop: 0, laptopFly: fly, laptopOpen: open } : {}
 }
 
 // On the ice: a few steps, a long slide with the arms of a windmill (a bang), a fall on its back, stars, and up again
@@ -391,7 +430,7 @@ export const REACTION_S: Record<Reaction, number> = { fall: 3.0, startle: 1.2, d
 
 // A reaction laid over the pose it was in (`base`): tips over and lies dizzy, or jumps with a bang, or dances
 export function reactionPose(kind: Reaction, u: number, base: Pose): Pose {
-  const p: Pose = { ...base, drops: [], zs: 0, heart: -1, bang: false, laptop: -1, shiver: false, lying: 0, lean: 0, stars: 0 }
+  const p: Pose = { ...base, drops: [], zs: 0, heart: -1, bang: false, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, lying: 0, lean: 0, stars: 0 }
   if (kind === 'startle') {
     p.lift = hopAt(u, 0.6, 0.45)
     p.bang = true

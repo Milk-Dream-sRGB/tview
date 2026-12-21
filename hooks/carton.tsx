@@ -1,6 +1,6 @@
 import type { ClientSurface } from 'claude-code'
 
-import { BANG, BODY, CHILL, DROP, GLASSES, HEART, HAT_ROWS, LAPTOP_H, LAPTOP_W, MAX_LIFT, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SNOW_H, SNOW_W, SPRITE_H, SPRITE_W, STARS, SWEAT, TIE, ZEE, buildPlan, eyesPixels, hatPixels, laptopPixels, mouthPixels, poseAt, reactionPose, snowmanPixels, workPose } from './mascot'
+import { BANG, BODY, CHILL, DROP, GLASSES, HEART, HAT_ROWS, LAPTOP_H, LAPTOP_W, MAX_LIFT, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SNOW_H, SNOW_W, SPRITE_H, SPRITE_W, STARS, SWEAT, TIE, ZEE, buildPlan, eyesPixels, hatPixels, laptopPixels, mouthPixels, poseAt, reactionPose, snowmanPixels, stowPose, workPose } from './mascot'
 import type { Mood, Pixel, Plan, Pose, Reaction } from './mascot'
 import type { Season } from './season'
 
@@ -90,7 +90,11 @@ export default function Carton(props: Props, surface: ClientSurface<State>) {
   if (!still) {
     const clear = { ...pose, drops: [], zs: 0, heart: -1 as const, bang: false, stars: 0 as const, lying: 0 as const, lean: 0 }
     if (c.workStart !== null) pose = { ...clear, ...workPose((now - c.workStart) / 1000, props.mood === 2) }
-    else if (c.cheerFrom !== null && now - c.cheerFrom < CHEER_MS) pose = reactionPose('dance', (now - c.cheerFrom) / 1000, pose)
+    else if (c.cheerFrom !== null && now - c.cheerFrom < CHEER_MS) {
+      pose = reactionPose('dance', (now - c.cheerFrom) / 1000, pose)
+      // the laptop goes back into the pocket while it cheers
+      pose = { ...pose, ...stowPose((now - c.cheerFrom) / 1000) }
+    }
     if (c.react) {
       const u = (now - c.react.at) / 1000
       if (u < REACTION_S[c.react.kind]) pose = reactionPose(c.react.kind, u, pose)
@@ -146,13 +150,21 @@ export default function Carton(props: Props, surface: ClientSurface<State>) {
   put(BODY)
   put(eyesPixels(pose.eyes))
   put(mouthPixels(pose.mouth))
-  if (pose.laptop >= 0) { put(GLASSES); put(TIE) }
+  if (pose.laptopOpen > 0.5) { put(GLASSES); put(TIE) }
   put(hatPixels(props.season))
   if (pose.shiver && !lying) put(CHILL)
 
   const side = pose.dir
   const rightX = pose.x + side * (half + 0.1)
-  if (pose.laptop >= 0) at(laptopPixels(pose.laptop), pose.x + side * (half + 0.9 + (LAPTOP_W * PX_W) / 2) - (LAPTOP_W * PX_W) / 2, rows - LAPTOP_H * PX_H)
+  if (pose.laptop >= 0) {
+    // From the pocket at its side to the ground in front of it, in an arc, growing; the lid back faces us, the screen the carton
+    const f = pose.laptopFly
+    const scale = 0.4 + 0.6 * f
+    const restCx = pose.x + side * (half + 0.9 + (LAPTOP_W * PX_W) / 2)
+    const cx = pose.x + side * 0.5 + (restCx - (pose.x + side * 0.5)) * f
+    const bottom = rows - pose.lift - 3 * PX_H + (3 * PX_H + pose.lift) * f - Math.sin(Math.PI * f) * 0.5
+    at(laptopPixels(pose.laptop, pose.laptopOpen), cx - (LAPTOP_W * PX_W * scale) / 2, bottom - LAPTOP_H * PX_H * scale, scale)
+  }
   if (!lying) {
     if (pose.sweat) at(SWEAT, rightX, top0 + 4 * PX_H)
     if (pose.bang) at(BANG, rightX + 0.1, top0 - 4 * PX_H)

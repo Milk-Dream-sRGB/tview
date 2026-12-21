@@ -55,6 +55,8 @@ const seasonMode = atom({ plugin: 'tview', key: 'seasonMode' } as const, 'auto')
 const mascotMode = atom({ plugin: 'tview', key: 'mascotMode' } as const, 'on')
 // Columns the carton keeps clear of the chat's width, and how far its right end sits from the prompt's right edge (tune by eye)
 const CARTON_MARGIN = 8
+// The width of the band, which is the panel's: the carton walks no further than it
+const bodyCols = atom({ plugin: 'tview', key: 'bodyCols' } as const, 0)
 const CARTON_SHIFT = 0
 const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
 const PANE = 'tview'
@@ -222,6 +224,11 @@ async function syncSeason($: EngineInterface) {
   await update($, seasonMode, () => m)
 }
 
+// Carries the band's drawn width into the atom the carton's hook reads (a no-op while it is the same)
+async function syncBodyCols($: EngineInterface) {
+  if (lastBodyColumns > 0 && (await read($, bodyCols)) !== lastBodyColumns) await update($, bodyCols, () => lastBodyColumns)
+}
+
 async function syncMascot($: EngineInterface) {
   const m = parseMascotMode(await $.store.get('mascot')) ?? 'on'
   await update($, mascotMode, () => m)
@@ -336,6 +343,8 @@ async function loadStats($: EngineInterface): Promise<Dataset> {
 }
 
 let lastBand = 'not drawn yet'
+// The width of the band as it was last drawn, for the carton
+let lastBodyColumns = 0
 
 // `/tview debug`: why the dots may be missing in a chat: what the refresh keeps and the last problem it
 // had, and the call made again here and now, with its error shown
@@ -458,12 +467,14 @@ export const register: Register = on => {
       tick(() => syncLang($))
       tick(() => syncSeason($))
       tick(() => syncMascot($))
+      tick(() => syncBodyCols($))
       tick(() => read($, agents).then(running => (running.length > 0 ? syncAgents($) : undefined)))
       // A refresh that failed (a fresh chat may not be ready for the app's calls yet) tries again at once
       // instead of waiting for the two-minute round
       tick(() => read($, trouble).then(t => (t.others ? refreshOthers($) : undefined)))
     })
     $.clock.every(120_000, () => tick(() => refreshOthers($)))
+    $.clock.every(3_000, () => tick(() => syncBodyCols($)))
     await statSetup($)
     await $.session.usage().then(async u => {
       await keepCache($, u.promptCache)
@@ -674,7 +685,8 @@ export const register: Register = on => {
     const ui = $.ui.resolve(e)
     if (!('Client' in ui) || ui.Client === undefined) return next(e)
     const { Box, Client } = ui
-    const columns = Math.floor(e.props.floatColumns) - CARTON_MARGIN
+    const panel = await read($, bodyCols)
+    const columns = Math.min(Math.floor(e.props.floatColumns) - CARTON_MARGIN, panel > 0 ? panel : Infinity)
     if (columns < MASCOT_MIN_COLUMNS) return next(e)
     const c = await read($, ctx)
     const season = activeSeason(await read($, seasonMode), new Date((await read($, now)) || Date.now()))
@@ -698,6 +710,9 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     // A survey in the slot no longer hides the band (0.54.9): the user reads the limits before answering
+    // The carton beside the prompt keeps to the panel's width: a drawing hook writes no state, so it only notes the width
+    // here and the clock below carries it into the `bodyCols` atom
+    lastBodyColumns = e.props.bodyColumns
     const { Box } = $.ui.resolve(e)
     const own = await next(e)
     const ui = $.ui.resolve(e)
