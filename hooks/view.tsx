@@ -8,6 +8,7 @@ import type { ShortMode } from './shared'
 import { agentsIcon, writeIcon, cacheIcon, chatIcon, ctxIcon, fiveIcon, inputIcon, outputIcon, readIcon, resetIcon, shortIcon, stepsIcon, turnsIcon, weekIcon } from './icons'
 import { PANEL_ROWS, groundFill, seasonLayers } from './season'
 import type { Season } from './season'
+import { MASCOT_MIN_CELLS, MASCOT_ROWS, mascotSize, mascotSvg } from './mascot'
 import { NB, GAP, SEP_W, isSep, cacheLeft as cacheText, fitRow, fmt, chatCounts, pie, resetLeft, slot } from './layout'
 
 // The band above the prompt as a tree: pure, it takes plain data and the three things a press does.
@@ -284,6 +285,20 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
           {right.map(node)}
         </Box>
       </Box>
+    </Box>
+  )
+}
+
+// The milk carton's strip (beta): its own rows ABOVE the band, so it never lies over a number. The height is
+// constant, so the foot of the chat does not move. Needs `Svg` (the desktop); nothing on the terminal or on a narrow band.
+export function renderMascot({ Box, Svg }: BandUi, bodyColumns: number) {
+  const width = Math.max(20, bodyColumns - MARGIN)
+  if (!Svg || width < MASCOT_MIN_CELLS) return null
+  const size = mascotSize(width)
+  return (
+    <Box key="mascot" width={width} height={MASCOT_ROWS} marginLeft={MARGIN / 2} flexShrink={0} overflow="hidden">
+      {/* isInteractive: the frame plays the animation (SMIL), as it plays the snow; nothing in it takes a press */}
+      <Svg source={mascotSvg(width)} alt="" width={size.width} height={size.height} isInteractive />
     </Box>
   )
 }

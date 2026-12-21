@@ -8,9 +8,11 @@ import { DAY_MS, applyMessage, applyTurn, dateKey, digest, digestText, emptyChat
 import type { ChatRec, Dataset, DayChat, WinRec } from './stats'
 import { activeSeason, parseSeasonMode } from './season'
 import type { SeasonMode } from './season'
+import { parseMascotMode } from './mascot'
+import type { MascotMode } from './mascot'
 import { helpText } from './help'
 import { plural } from './words'
-import { DRAFT_BAND, bandInfo, renderBand } from './view'
+import { DRAFT_BAND, bandInfo, renderBand, renderMascot } from './view'
 import { renderCard } from './card'
 import { cacheMsLeft, isWarm, resendTokens } from './cost'
 import { renderPane } from './pane'
@@ -49,6 +51,8 @@ const paneHelp = atom({ plugin: 'tview', key: 'paneHelp' } as const, false)
 const paneLang = atom({ plugin: 'tview', key: 'paneLang' } as const, 'ru')
 // The seasonal drawing under the band: `auto` (by the calendar), `off` or a named season; kept in the store as `season`
 const seasonMode = atom({ plugin: 'tview', key: 'seasonMode' } as const, 'auto')
+// The milk carton above the band (beta): `on` or `off`; kept in the store as `mascot`
+const mascotMode = atom({ plugin: 'tview', key: 'mascotMode' } as const, 'on')
 const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
 const PANE = 'tview'
 // Requests of a running turn that began with the 5-hour limit used up, by agent and turn id
@@ -213,6 +217,16 @@ async function setLang($: EngineInterface, l: Lang) {
 async function syncSeason($: EngineInterface) {
   const m = parseSeasonMode(await $.store.get('season')) ?? 'auto'
   await update($, seasonMode, () => m)
+}
+
+async function syncMascot($: EngineInterface) {
+  const m = parseMascotMode(await $.store.get('mascot')) ?? 'on'
+  await update($, mascotMode, () => m)
+}
+
+async function setMascot($: EngineInterface, m: MascotMode) {
+  await update($, mascotMode, () => m)
+  await $.store.set('mascot', m)
 }
 
 async function setSeason($: EngineInterface, m: SeasonMode) {
@@ -395,10 +409,22 @@ async function statCommand($: EngineInterface, args: string) {
       `Seasonal drawing: ${m}${shown ? `, showing ${shown}` : ', off'}. Winter: December to February, spring: March to May, summer: June to August, autumn: September to November. Change: /tview season auto | off | winter | spring | summer | autumn`,
     )
   }
+  if (word === 'mascot') {
+    if (arg !== undefined) {
+      const m = parseMascotMode(arg)
+      if (m === null) return say('Пакет молока: /tview mascot on | off', 'Milk carton: /tview mascot on | off')
+      await setMascot($, m)
+    }
+    const m = parseMascotMode(await $.store.get('mascot')) ?? 'on'
+    return say(
+      `Пакет молока над панелью: ${m === 'on' ? 'включён' : 'выключен'}. Он гуляет по всей ширине, спит, танцует и проливает молоко. Сменить: /tview mascot on | off`,
+      `The milk carton above the band: ${m}. It walks the whole width, sleeps, dances and spills milk. Change: /tview mascot on | off`,
+    )
+  }
   if (word === 'debug') return debugReport($)
   if (word === 'help') return helpText(BRIEF_PROMPT, lang)
   const days = word ? rangeDays(word) : 30
-  if (days === undefined) return say('Команды: /tview [7|30|90|all] [en|ru], /tview renew <число[.месяц]>, /tview season <auto|off|winter|spring|summer|autumn>, /tview reset confirm, /tview help [en|ru]', 'Commands: /tview [7|30|90|all] [en|ru], /tview renew <day[.month]>, /tview season <auto|off|winter|spring|summer|autumn>, /tview reset confirm, /tview help [en|ru]')
+  if (days === undefined) return say('Команды: /tview [7|30|90|all] [en|ru], /tview renew <число[.месяц]>, /tview season <auto|off|winter|spring|summer|autumn>, /tview mascot <on|off>, /tview reset confirm, /tview help [en|ru]', 'Commands: /tview [7|30|90|all] [en|ru], /tview renew <day[.month]>, /tview season <auto|off|winter|spring|summer|autumn>, /tview mascot <on|off>, /tview reset confirm, /tview help [en|ru]')
   return digestText(digest(await loadStats($), days, Date.now(), lang))
 }
 
@@ -428,6 +454,7 @@ export const register: Register = on => {
       tick(() => syncShort($))
       tick(() => syncLang($))
       tick(() => syncSeason($))
+      tick(() => syncMascot($))
       tick(() => read($, agents).then(running => (running.length > 0 ? syncAgents($) : undefined)))
       // A refresh that failed (a fresh chat may not be ready for the app's calls yet) tries again at once
       // instead of waiting for the two-minute round
@@ -442,6 +469,7 @@ export const register: Register = on => {
     await syncShort($).catch(() => undefined)
     await syncLang($).catch(() => undefined)
     await syncSeason($).catch(() => undefined)
+    await syncMascot($).catch(() => undefined)
     const savedDay = await $.store.get('renew:day')
     await update($, renewDay, () => (typeof savedDay === 'number' ? savedDay : null))
     // No read of the whole chat: the prompts so far come from a cheap counter, the images start at 0 and grow as they are sent
@@ -674,11 +702,14 @@ export const register: Register = on => {
       }),
     })
 
+    // The milk carton's strip lies between whatever the engine draws here and the band
+    const pet = (await read($, mascotMode)) === 'on' ? renderMascot({ ...ui, Svg: 'Svg' in ui ? ui.Svg : undefined } as never, e.props.bodyColumns) : null
     // Whatever the engine draws in this place on its own (a mascot, a notice) stays above the band
-    if (!own) return band
+    if (!own && !pet) return band
     return (
       <Box flexDirection="column">
         {own}
+        {pet}
         {band}
       </Box>
     )

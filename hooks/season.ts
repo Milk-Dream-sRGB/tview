@@ -20,8 +20,8 @@ export function seasonOf(d: Date): Season {
 export const activeSeason = (mode: SeasonMode, d: Date): Season | null => (mode === 'off' ? null : mode === 'auto' ? seasonOf(d) : mode)
 
 // One row of the band is about this tall; a cell is about 8 px wide (the first draft used 6.2, and the snow covered only the left two thirds of the band: the user, 2026-12-16)
-const ROW_PX = 18
-const CELL_PX = 8
+export const ROW_PX = 18
+export const CELL_PX = 8
 // The corner signs take this much; the field (fringe and particles) spans the whole band
 const CORNER_PX = 34
 
