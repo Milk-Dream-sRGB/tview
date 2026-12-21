@@ -8,11 +8,11 @@ import { DAY_MS, applyMessage, applyTurn, dateKey, digest, digestText, emptyChat
 import type { ChatRec, Dataset, DayChat, WinRec } from './stats'
 import { activeSeason, parseSeasonMode } from './season'
 import type { SeasonMode } from './season'
-import { parseMascotMode } from './mascot'
+import { MASCOT_MIN_COLUMNS, MASCOT_ROWS, moodOf, parseMascotMode } from './mascot'
 import type { MascotMode } from './mascot'
 import { helpText } from './help'
 import { plural } from './words'
-import { DRAFT_BAND, bandInfo, renderBand, renderMascot } from './view'
+import { DRAFT_BAND, bandInfo, renderBand } from './view'
 import { renderCard } from './card'
 import { cacheMsLeft, isWarm, resendTokens } from './cost'
 import { renderPane } from './pane'
@@ -53,6 +53,9 @@ const paneLang = atom({ plugin: 'tview', key: 'paneLang' } as const, 'ru')
 const seasonMode = atom({ plugin: 'tview', key: 'seasonMode' } as const, 'auto')
 // The milk carton above the band (beta): `on` or `off`; kept in the store as `mascot`
 const mascotMode = atom({ plugin: 'tview', key: 'mascotMode' } as const, 'on')
+// Columns the carton keeps clear of the chat's width, and how far its right end sits from the prompt's right edge (tune by eye)
+const CARTON_MARGIN = 8
+const CARTON_SHIFT = 0
 const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
 const PANE = 'tview'
 // Requests of a running turn that began with the 5-hour limit used up, by agent and turn id
@@ -660,6 +663,31 @@ export const register: Register = on => {
     // If the hook itself fails, the ring moves as it would
     .catch((_$, e, next) => next(e))
 
+  // The milk carton (beta). A cell beside the prompt of width 0 holds one floating box, `anchor="above"`, which the app
+  // stands on the message box's top edge over the free room of the chat, with no card under it (the AbovePrompt band
+  // is drawn inside one). Its width is the chat's; it ends at the right edge of the prompt. What it does is drawn by
+  // the surface module `carton.tsx` on the app's own clock, so this hook runs only when the context, the season or the
+  // width changes. No Client (a plain terminal main screen) or a narrow window: no carton.
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    if ((await read($, mascotMode)) !== 'on') return next(e)
+    const ui = $.ui.resolve(e)
+    if (!('Client' in ui) || ui.Client === undefined) return next(e)
+    const { Box, Client } = ui
+    const columns = Math.floor(e.props.floatColumns) - CARTON_MARGIN
+    if (columns < MASCOT_MIN_COLUMNS) return next(e)
+    const c = await read($, ctx)
+    const season = activeSeason(await read($, seasonMode), new Date((await read($, now)) || Date.now()))
+    const own = await next(e)
+    const cell = (
+      <Box width={0} height={1}>
+        <Box position="absolute" anchor="above" bottom={0} left={-columns - CARTON_SHIFT} width={columns} height={MASCOT_ROWS}>
+          <Client key="carton" module="./carton.tsx" props={{ columns, mood: moodOf(c?.tokens), season }} width={columns} height={MASCOT_ROWS} />
+        </Box>
+      </Box>
+    )
+    return own ? <Box>{own}{cell}</Box> : cell
+  })
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     // A survey in the slot no longer hides the band (0.54.9): the user reads the limits before answering
     const { Box } = $.ui.resolve(e)
@@ -702,14 +730,11 @@ export const register: Register = on => {
       }),
     })
 
-    // The milk carton's strip lies between whatever the engine draws here and the band
-    const pet = (await read($, mascotMode)) === 'on' ? renderMascot({ ...ui, Svg: 'Svg' in ui ? ui.Svg : undefined } as never, e.props.bodyColumns) : null
     // Whatever the engine draws in this place on its own (a mascot, a notice) stays above the band
-    if (!own && !pet) return band
+    if (!own) return band
     return (
       <Box flexDirection="column">
         {own}
-        {pet}
         {band}
       </Box>
     )

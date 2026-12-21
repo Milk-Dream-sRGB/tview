@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { bandInfo, renderBand, renderMascot } from './view'
+import { bandInfo, renderBand } from './view'
 import type { BandInput } from './view'
 import { PALE_ORANGE, PALE_RED, PALE_YELLOW, DOT_GREEN } from './shared'
 import { all, button, buttons, fakeUi, shown, textOf } from './tree'
@@ -305,16 +305,4 @@ test('band: on the home page of a new chat no picture sits inside a Button, and 
   calls.length = 0
   for (const key of ['five', 'week', 'ctx', 'short']) (button(tree, key)?.props.onPress as () => void)()
   expect(calls).toEqual(['refresh', 'usage', 'pane', 'short'])
-})
-
-test('mascot strip: its own rows above the band, one frame that plays, nothing pressable; none without Svg or on a tiny band', () => {
-  const strip = renderMascot(withSvg, 120)
-  const box = all(strip).find(n => n.props.key === 'mascot')
-  expect(box?.props.height).toBe(2)
-  expect(box?.props.overflow).toBe('hidden')
-  const img = all(strip).find(n => n.type === 'Svg')
-  expect(img?.props.isInteractive).toBe(true)
-  expect(buttons(strip).length).toBe(0)
-  expect(renderMascot(fakeUi, 120)).toBeNull()
-  expect(renderMascot(withSvg, 20)).toBeNull()
 })

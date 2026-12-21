@@ -1,30 +1,34 @@
-// The milk carton (beta): a small pixel mascot that lives on the band's top edge and walks along its whole width.
-// Pure, no `$`. One image with SMIL animation, drawn in a frame that plays it (`isInteractive`, like the snow):
-// the engine does nothing per frame, the markup is the same at every redraw and is kept per width, so it costs
-// nothing while the band redraws. It lies in its own rows ABOVE the panel, never over a number.
+// The milk carton (beta): a small pixel mascot that stands on the top edge of the message box and walks along its
+// whole width, in the free room above it, like the app's own creature. Pure, no `$` and no engine: the timeline of
+// what it does and the pixels of what it looks like. `carton.tsx` draws them, a frame at a time.
+//
+// It lives in a `BesidePrompt` cell as a floating box (`anchor="above"`), so the app paints no card under it.
 
-import { CELL_PX, ROW_PX } from './season'
+import type { Season } from './season'
 
-// Rows of the band's own height the mascot's strip takes: constant, so the foot of the chat does not move
-export const MASCOT_ROWS = 2
-export const MASCOT_MIN_CELLS = 24
+export type MascotMode = 'on' | 'off'
+export const parseMascotMode = (w: unknown): MascotMode | null => (w === 'on' || w === 'off' ? w : null)
 
-const U = 2 // one pixel of the drawing
-const H = MASCOT_ROWS * ROW_PX
-const HALF = 10 // half of the carton's width
+// The chat's context decides the mood: calm, tired from 200k tokens, overloaded from 400k (the band's own orange and red)
+export type Mood = 0 | 1 | 2
+export const TIRED_FROM = 200_000
+export const OVERLOADED_FROM = 400_000
+export const moodOf = (tokens: number | null | undefined): Mood => (tokens == null || tokens < TIRED_FROM ? 0 : tokens < OVERLOADED_FROM ? 1 : 2)
 
-// The carton: o outline, W milk white, s shade, k ink, b blue label, w white drop on the label
+// ---------- Looks ----------
+
+// o outline, W milk white, s shade, k ink, b blue label, w white on the label; the eyes look to the right
 const PALETTE: Record<string, string> = { o: '#6f819f', W: '#f7f9fc', s: '#dbe3ef', k: '#2b3548', b: '#5c8ee0', w: '#ffffff' }
-const SPRITE = [
+export const SPRITE = [
   '...oooo...',
   '..oWWWWo..',
   '.oWWWWsso.',
   'oooooooooo',
   'oWWWWWWWWo',
-  'oWWkWWkWWo',
-  'oWWkWWkWWo',
+  'oWWWkWWkWo',
+  'oWWWkWWkWo',
   'oWWWWWWWWo',
-  'oWWWkkWWWo',
+  'oWWWWkkWWo',
   'obbbbbbbbo',
   'obbbwwbbbo',
   'obbbbbbbbo',
@@ -32,239 +36,213 @@ const SPRITE = [
   'oooooooooo',
   '.oo....oo.',
 ]
-const ROWS = SPRITE.length
+export const SPRITE_W = 10
+export const SPRITE_H = SPRITE.length
 
-const f = (v: number) => String(Math.round(v * 100) / 100)
-// A rectangle of the sprite grid: column and row of its corner, size in pixels, the feet at y = 0
-const px = (c: number, r: number, w: number, h: number, fill: string) =>
-  `<rect x="${f((c - 5) * U)}" y="${f((r - ROWS) * U)}" width="${f(w * U)}" height="${f(h * U)}" fill="${fill}"/>`
+// A pixel is a quarter of a cell wide and a ninth of a row tall (a cell is about 8 by 18 px, a pixel of the drawing 2 px)
+export const PX_W = 0.25
+export const PX_H = 1 / 9
+// Rows the carton's region takes: the carton, room to hop, and a hat
+export const MASCOT_ROWS = 3
+export const MASCOT_MIN_COLUMNS = 16
 
-function body() {
-  const out: string[] = []
-  SPRITE.forEach((line, r) => {
-    let c = 0
-    while (c < line.length) {
-      const ch = line[c] as string
-      let e = c
-      while (e < line.length && line[e] === ch) e++
-      if (ch !== '.') out.push(px(c, r, e - c, 1, PALETTE[ch] as string))
-      c = e
-    }
-  })
-  return out.join('')
-}
+export type Pixel = { c: number; r: number; w: number; h: number; color: string }
+const px = (c: number, r: number, w: number, h: number, color: string): Pixel => ({ c, r, w, h, color })
+const W = PALETTE.W as string
+const K = PALETTE.k as string
 
-type Pt = [number, string]
-type Span = [number, number]
-
-// A SMIL animation over the whole loop: `pts` are (second, value) in order, the first at 0 and the last at the loop's end
-function smil(attr: string, type: string | null, pts: Pt[], total: number, discrete = false) {
-  const kt = pts.map(p => f(Math.min(1, p[0] / total))).join(';')
-  const vs = pts.map(p => p[1]).join(';')
-  return `<animate${type ? 'Transform' : ''} attributeName="${attr}"${type ? ` type="${type}"` : ''} values="${vs}" keyTimes="${kt}" dur="${f(total)}s" repeatCount="indefinite"${discrete ? ' calcMode="discrete"' : ''}/>`
-}
-const put = (arr: Pt[], t: number, v: string) => {
-  const last = arr[arr.length - 1]
-  if (last && last[0] === t) last[1] = v
-  else arr.push([t, v])
-}
-// Visible in these spans only (the group starts hidden)
-function shownIn(spans: Span[], total: number) {
-  const pts: Pt[] = [[0, '0']]
-  for (const [a, b] of spans) {
-    put(pts, a, '1')
-    put(pts, Math.min(b, total), '0')
+// The sprite as runs of one colour per row
+export const BODY: Pixel[] = SPRITE.flatMap((line, r) => {
+  const out: Pixel[] = []
+  let c = 0
+  while (c < line.length) {
+    const ch = line[c] as string
+    let e = c
+    while (e < line.length && line[e] === ch) e++
+    if (ch !== '.') out.push(px(c, r, e - c, 1, PALETTE[ch] as string))
+    c = e
   }
-  put(pts, total, '0')
-  return smil('opacity', null, pts, total, true)
+  return out
+})
+
+export type Eyes = 'open' | 'blink' | 'closed'
+export type Mouth = 'flat' | 'smile' | 'open'
+const EYES: Record<Eyes, Pixel[]> = {
+  open: [],
+  blink: [px(4, 5, 1, 1, W), px(7, 5, 1, 1, W)],
+  closed: [px(4, 5, 1, 2, W), px(7, 5, 1, 2, W), px(3, 6, 2, 1, K), px(6, 6, 2, 1, K)],
+}
+const MOUTH: Record<Mouth, Pixel[]> = {
+  flat: [],
+  smile: [px(5, 8, 2, 1, W), px(4, 7, 1, 1, K), px(7, 7, 1, 1, K), px(4, 8, 4, 1, K)],
+  open: [px(5, 8, 2, 1, W), px(5, 7, 2, 2, K)],
+}
+export const eyesPixels = (e: Eyes) => EYES[e]
+export const mouthPixels = (m: Mouth) => MOUTH[m]
+
+// What it wears in each season, on its head (rows above the sprite are negative)
+const HAT: Record<Season, Pixel[]> = {
+  winter: [px(3, -2, 4, 1, '#7fb2e5'), px(2, -1, 6, 1, '#7fb2e5'), px(2, 0, 6, 1, '#5a8fc9'), px(4, -3, 2, 1, '#ffffff')],
+  spring: [px(4, -2, 2, 2, '#f0a6bf'), px(3, -1, 4, 1, '#f0a6bf'), px(4, -1, 2, 1, '#f5d76e'), px(4, 0, 2, 1, '#6aa86a')],
+  summer: [px(3, 5, 7, 2, '#1b1f2a'), px(2, 5, 1, 1, '#1b1f2a'), px(5, 5, 1, 2, '#6f819f')],
+  autumn: [px(4, -2, 3, 1, '#d98a3d'), px(5, -1, 2, 1, '#b8642a'), px(3, -1, 2, 1, '#d98a3d'), px(6, 0, 1, 1, '#8a5a30')],
+}
+export const hatPixels = (s: Season | null | undefined): Pixel[] => (s ? HAT[s] : [])
+
+export const HEART: Pixel[] = [[1, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]].map(([c, r]) => px(c as number, r as number, 1, 1, '#f08aa8'))
+// The z's of its sleep, three sizes; the "!" of a start; a bead of sweat; a drop of milk
+const Z = '#8aa0c0'
+export const ZEE: Pixel[][] = [
+  [px(0, 0, 2, 1, Z), px(1, 1, 1, 1, Z), px(0, 2, 2, 1, Z)],
+  [px(0, 0, 3, 1, Z), px(2, 1, 1, 1, Z), px(1, 2, 1, 1, Z), px(0, 3, 3, 1, Z)],
+  [px(0, 0, 4, 1, Z), px(3, 1, 1, 1, Z), px(2, 2, 1, 1, Z), px(1, 3, 1, 1, Z), px(0, 4, 4, 1, Z)],
+]
+export const BANG: Pixel[] = [px(0, 0, 1, 4, '#e8715f'), px(0, 5, 1, 1, '#e8715f')]
+export const SWEAT: Pixel[] = [px(0, 0, 1, 1, '#9fd0ff'), px(0, 1, 1, 2, '#9fd0ff')]
+export const DROP: Pixel[] = [px(0, 0, 2, 1, '#6f819f'), px(0, 1, 2, 2, W), px(0, 3, 2, 1, '#6f819f')]
+
+// ---------- What it does ----------
+
+type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake'
+type Act = { kind: Kind; d?: number; to?: number; speed?: number }
+
+// Columns per second: a stroll and a run
+const STROLL = 3.2
+const RUN = 8
+
+// Calm: a stroll with a look around, hops, a dance, a sleep and a spill of milk
+const CALM: Act[] = [
+  { kind: 'walk', to: 0.3, speed: STROLL }, { kind: 'look', d: 3.6 }, { kind: 'hop', d: 2.4 },
+  { kind: 'walk', to: 0.62, speed: STROLL }, { kind: 'spill', d: 4.2 },
+  { kind: 'walk', to: 0.92, speed: RUN }, { kind: 'dance', d: 4.4 },
+  { kind: 'walk', to: 0.74, speed: STROLL }, { kind: 'sleep', d: 9 }, { kind: 'wake', d: 1.6 },
+  { kind: 'walk', to: 0.04, speed: RUN }, { kind: 'peek', d: 3 },
+  { kind: 'walk', to: 0.3, speed: STROLL }, { kind: 'hop', d: 2.4 },
+  { kind: 'walk', to: 0.5, speed: STROLL }, { kind: 'look', d: 3.6 },
+]
+// Tired (200k and more): slow, yawns, sweats, dozes more
+const TIRED: Act[] = [
+  { kind: 'walk', to: 0.35, speed: STROLL * 0.5 }, { kind: 'yawn', d: 2.4 },
+  { kind: 'walk', to: 0.6, speed: STROLL * 0.5 }, { kind: 'sleep', d: 12 }, { kind: 'wake', d: 1.6 },
+  { kind: 'walk', to: 0.8, speed: STROLL * 0.5 }, { kind: 'yawn', d: 2.4 }, { kind: 'look', d: 3 },
+  { kind: 'walk', to: 0.5, speed: STROLL * 0.5 }, { kind: 'sleep', d: 8 }, { kind: 'wake', d: 1.6 },
+]
+// Overloaded (400k and more): runs about, trembles, spills milk, bursts into hops
+const OVERLOADED: Act[] = [
+  { kind: 'walk', to: 0.15, speed: RUN * 1.2 }, { kind: 'shake', d: 2.6 },
+  { kind: 'walk', to: 0.85, speed: RUN * 1.2 }, { kind: 'spill', d: 4.2 },
+  { kind: 'walk', to: 0.4, speed: RUN * 1.2 }, { kind: 'shake', d: 2.6 }, { kind: 'hop', d: 2.4 },
+  { kind: 'walk', to: 0.9, speed: RUN * 1.2 }, { kind: 'shake', d: 2.6 },
+  { kind: 'walk', to: 0.5, speed: RUN }, { kind: 'yawn', d: 2 },
+]
+const SCRIPTS: Record<Mood, Act[]> = { 0: CALM, 1: TIRED, 2: OVERLOADED }
+
+export type Pose = {
+  // Centre of the carton in columns from the region's left edge, and its lift in rows
+  x: number
+  lift: number
+  dir: 1 | -1
+  eyes: Eyes
+  mouth: Mouth
+  // 0..3 z's, which heart (-1 none, 0 or 1), a bang, sweat, and the milk drops falling (x offset in columns, height in rows)
+  zs: number
+  heart: -1 | 0 | 1
+  bang: boolean
+  sweat: boolean
+  drops: { dx: number; lift: number }[]
 }
 
-// The behaviours, in order; `x` is a fraction of the walk's length. The loop ends where it began, facing the same way.
-type Act =
-  | { k: 'walk'; to: number; speed: number }
-  | { k: 'look' | 'sleep' | 'dance' | 'spill' | 'wake' | 'hop' | 'peek'; d: number }
-const SCRIPT: Act[] = [
-  { k: 'walk', to: 0.3, speed: 26 },
-  { k: 'look', d: 3.6 },
-  { k: 'hop', d: 2.4 },
-  { k: 'walk', to: 0.62, speed: 26 },
-  { k: 'spill', d: 4.2 },
-  { k: 'walk', to: 0.92, speed: 70 },
-  { k: 'dance', d: 4.4 },
-  { k: 'walk', to: 0.74, speed: 26 },
-  { k: 'sleep', d: 9 },
-  { k: 'wake', d: 1.6 },
-  { k: 'walk', to: 0.04, speed: 80 },
-  { k: 'peek', d: 3 },
-  { k: 'walk', to: 0.3, speed: 26 },
-  { k: 'hop', d: 2.4 },
-  { k: 'walk', to: 0.5, speed: 26 },
-  { k: 'look', d: 3.6 },
-]
+type Slot = { kind: Kind; t0: number; d: number; x0: number; x1: number; dir: 1 | -1; speed: number }
+export type Plan = { slots: Slot[]; total: number; columns: number; mood: Mood }
 
-const TURN = 0.25
-const HEART = [[1, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]] as const
+const STEP = 0.62
+const HALF = (SPRITE_W * PX_W) / 2 // half of the carton's width in columns
 
-export type MascotMode = 'on' | 'off'
-export const parseMascotMode = (w: unknown): MascotMode | null => (w === 'on' || w === 'off' ? w : null)
-
-const cache = new Map<number, string>()
-
-// The strip's image for a band `cells` wide
-export function mascotSvg(cells: number): string {
-  const w = Math.max(60, Math.round(cells * CELL_PX))
-  const hit = cache.get(w)
-  if (hit) return hit
-  const lo = HALF + 2
-  const hi = w - HALF - 2
+// The timeline for a region `columns` wide: where it is and what it does at every second of one loop
+export function buildPlan(columns: number, mood: Mood): Plan {
+  const lo = HALF + 0.4
+  const hi = Math.max(lo + 1, columns - HALF - 0.4)
   const xAt = (fr: number) => lo + (hi - lo) * fr
-
-  const pos: Pt[] = []
-  const rot: Pt[] = []
-  const scl: Pt[] = []
-  const blinkOff: Span[] = []
-  const sleepS: Span[] = []
-  const happyS: Span[] = []
-  const heartS: Span[] = []
-  const bangS: Span[] = []
-  const drops: { t: number; x: number }[] = []
-
+  const slots: Slot[] = []
   let t = 0
   let x = xAt(0.5)
-  let dir = 1
-  const P = (tt: number, xx: number, y = 0) => put(pos, tt, `${f(xx)} ${f(H + y)}`)
-  const R = (tt: number, a: number) => put(rot, tt, `${f(a)} 0 0`)
-  const S = (tt: number, d: number, sy = 1) => put(scl, tt, `${d} ${f(sy)}`)
-  P(0, x); R(0, 0); S(0, 1)
-
-  const turnTo = (nd: number) => {
-    if (nd === dir) return
-    S(t, dir); S(t + TURN, nd)
-    dir = nd
-    t += TURN
-    P(t, x)
-  }
-  // Hops in place: n of them, h pixels high, one every `every` seconds
-  const hops = (n: number, h: number, every: number, lean = 0) => {
-    for (let i = 0; i < n; i++) {
-      P(t, x); P(t + every / 2, x, -h); P(t + every, x)
-      if (lean) { R(t, 0); R(t + every / 2, i % 2 ? lean : -lean); R(t + every, 0) }
-      t += every
-    }
-  }
-
-  for (const a of SCRIPT) {
-    if (a.k === 'walk') {
-      const x1 = xAt(a.to)
-      if (Math.abs(x1 - x) < 1) continue
-      turnTo(x1 > x ? 1 : -1)
-      const run = a.speed > 50
-      const step = run ? 0.34 : 0.62
-      const n = Math.max(1, Math.round(Math.abs(x1 - x) / a.speed / step))
-      const d = n * step
-      const x0 = x
-      R(t, 0)
-      for (let i = 0; i < n; i++) {
-        const ta = t + i * step
-        P(ta, x0 + ((x1 - x0) * i) / n)
-        P(ta + step / 2, x0 + ((x1 - x0) * (i + 0.5)) / n, run ? -4 : -2)
-        R(ta + step / 2, (i % 2 ? 1 : -1) * (run ? 7 : 4))
-        R(ta + step, 0)
-      }
+  let dir: 1 | -1 = 1
+  for (const a of SCRIPTS[mood]) {
+    if (a.kind === 'walk') {
+      const x1 = xAt(a.to as number)
+      if (Math.abs(x1 - x) < 0.2) continue
+      dir = x1 > x ? 1 : -1
+      const speed = a.speed as number
+      const d = Math.max(0.6, Math.abs(x1 - x) / speed)
+      slots.push({ kind: 'walk', t0: t, d, x0: x, x1, dir, speed })
       t += d
       x = x1
-      P(t, x); R(t, 0)
-    } else if (a.k === 'look') {
-      // Stands, looks to one side, then to the other, then back
-      const t0 = t
-      S(t, dir)
-      S(t0 + 0.8, dir); S(t0 + 1.05, -dir)
-      S(t0 + 2.0, -dir); S(t0 + 2.25, dir)
-      S(t0 + a.d, dir)
-      P(t, x); t += a.d; P(t, x)
-    } else if (a.k === 'hop') {
-      happyS.push([t, t + a.d])
-      hops(Math.round(a.d / 0.8), 6, 0.8)
-    } else if (a.k === 'dance') {
-      happyS.push([t, t + a.d]); heartS.push([t, t + a.d]); blinkOff.push([t, t + a.d])
-      hops(Math.round(a.d / 0.55), 4, 0.55, 9)
-    } else if (a.k === 'sleep') {
-      const t0 = t
-      sleepS.push([t0, t0 + a.d]); blinkOff.push([t0, t0 + a.d])
-      for (let i = 0; i * 1.5 < a.d; i++) { S(t0 + i * 1.5, dir, 1); S(t0 + i * 1.5 + 0.75, dir, 0.94) }
-      S(t0 + a.d, dir, 1)
-      R(t0, 0); R(t0 + 0.6, -4); R(t0 + a.d - 0.4, -4); R(t0 + a.d, 0)
-      P(t, x); t += a.d; P(t, x)
-    } else if (a.k === 'wake') {
-      bangS.push([t, t + a.d])
-      hops(2, 7, 0.8)
-    } else if (a.k === 'spill') {
-      // Tips over the way it faces and lets three drops fall
-      const t0 = t
-      R(t0, 0); R(t0 + 0.5, -14 * dir); R(t0 + a.d - 0.6, -14 * dir); R(t0 + a.d, 0)
-      for (const dt of [0.9, 1.8, 2.7]) drops.push({ t: t0 + dt, x: x + dir * -14 })
-      P(t, x); t += a.d; P(t, x)
-    } else if (a.k === 'peek') {
-      // Sits at the edge, half hidden, and looks out
-      happyS.push([t + 1, t + a.d])
-      R(t, 0); R(t + 0.4, 8); R(t + a.d - 0.4, 8); R(t + a.d, 0)
-      P(t, x); t += a.d; P(t, x)
+    } else {
+      const d = a.d ?? 2
+      slots.push({ kind: a.kind, t0: t, d, x0: x, x1: x, dir, speed: 0 })
+      t += d
     }
   }
-  // Back to the start of the loop
-  const total = Math.max(t, 10)
-  put(pos, total, pos[0]?.[1] as string)
-  put(rot, total, '0 0 0')
-  put(scl, total, '1 1')
-
-  // A blink every few seconds, except while asleep or dancing
-  const blinks: Span[] = []
-  for (let bt = 2.2; bt < total; bt += 3.7) {
-    if (!blinkOff.some(([a, b]) => bt >= a && bt <= b)) blinks.push([bt, bt + 0.16])
-  }
-  // The z's of the sleep: one, two, three, then start over
-  const zs: Span[][] = [[], [], []]
-  for (const [a, b] of sleepS) {
-    for (let zt = a; zt < b; zt += 2.4) {
-      zs.forEach((z, i) => z.push([zt + i * 0.6, Math.min(b, zt + 2.4)]))
-    }
-  }
-  // Hearts take turns while it dances
-  const hearts: Span[][] = [[], []]
-  for (const [a, b] of heartS) {
-    for (let ht = a, i = 0; ht < b; ht += 0.55, i++) hearts[i % 2]?.push([ht, Math.min(b, ht + 0.55)])
-  }
-
-  const blink = px(3, 5, 1, 1, PALETTE.W as string) + px(6, 5, 1, 1, PALETTE.W as string)
-  const closed = blink + px(3, 6, 1, 1, PALETTE.W as string) + px(6, 6, 1, 1, PALETTE.W as string)
-    + px(2, 6, 2, 1, PALETTE.k as string) + px(6, 6, 2, 1, PALETTE.k as string)
-  const smile = px(4, 8, 2, 1, PALETTE.W as string) + px(3, 7, 1, 1, PALETTE.k as string) + px(6, 7, 1, 1, PALETTE.k as string) + px(3, 8, 4, 1, PALETTE.k as string)
-
-  const heart = (dx: number, dy: number) => HEART.map(([c, r]) => `<rect x="${f(dx + (c ?? 0) * 1.5)}" y="${f(dy + (r ?? 0) * 1.5)}" width="1.5" height="1.5" fill="#f08aa8"/>`).join('')
-  const zed = (dx: number, dy: number, s: number) => `<path d="M${f(dx)} ${f(dy)}h${f(3 * s)}l${f(-3 * s)} ${f(3 * s)}h${f(3 * s)}" fill="none" stroke="#8aa0c0" stroke-width="1.2"/>`
-  const bang = `<rect x="14" y="-34" width="2.4" height="8" fill="#e8715f"/><rect x="14" y="-24" width="2.4" height="2.4" fill="#e8715f"/>`
-
-  const overlay = (spans: Span[], inner: string) => spans.length ? `<g opacity="0">${shownIn(spans, total)}${inner}</g>` : ''
-  const dropEls = drops.map(d => {
-    const xs = f(d.x)
-    const pts: Pt[] = [[0, `${xs} ${f(H - 26)}`], [d.t, `${xs} ${f(H - 26)}`], [d.t + 0.7, `${xs} ${f(H - 2)}`], [total, `${xs} ${f(H - 2)}`]]
-    return `<g opacity="0">${shownIn([[d.t, d.t + 0.7]], total)}<g>${smil('transform', 'translate', pts, total)}<rect x="-1.5" y="-4" width="3" height="4" fill="#f7f9fc" stroke="#6f819f" stroke-width=".8"/></g></g>`
-  }).join('')
-
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${H}" width="${w}" height="${H}">` +
-    `<g>${smil('transform', 'translate', pos, total)}` +
-    `<g>${smil('transform', 'rotate', rot, total)}` +
-    `<g>${smil('transform', 'scale', scl, total)}${body()}` +
-    overlay(blinks, blink) + overlay(sleepS, closed) + overlay(happyS, smile) +
-    `</g></g>` +
-    overlay(hearts[0] as Span[], heart(-24, -34)) + overlay(hearts[1] as Span[], heart(16, -30)) +
-    overlay(zs[0] as Span[], zed(13, -22, 2)) + overlay(zs[1] as Span[], zed(17, -29, 2.6)) + overlay(zs[2] as Span[], zed(22, -36, 3.2)) +
-    overlay(bangS, bang) +
-    `</g>${dropEls}</svg>`
-  cache.set(w, svg)
-  if (cache.size > 8) cache.delete(cache.keys().next().value as number)
-  return svg
+  return { slots, total: Math.max(t, 8), columns, mood }
 }
 
-export const mascotSize = (cells: number) => ({ width: Math.max(60, Math.round(cells * CELL_PX)), height: H })
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+
+// The pose at `time` seconds into the loop (any number: it wraps)
+export function poseAt(plan: Plan, time: number): Pose {
+  const t = ((time % plan.total) + plan.total) % plan.total
+  const s = plan.slots.find(k => t >= k.t0 && t < k.t0 + k.d) ?? (plan.slots[plan.slots.length - 1] as Slot)
+  const u = t - s.t0
+  const p: Pose = { x: s.x0, lift: 0, dir: s.dir, eyes: 'open', mouth: 'flat', zs: 0, heart: -1, bang: false, sweat: plan.mood > 0, drops: [] }
+  switch (s.kind) {
+    case 'walk': {
+      const run = s.speed > 6
+      const step = run ? 0.34 : STEP
+      p.x = s.x0 + (s.x1 - s.x0) * clamp01(u / s.d)
+      p.lift = Math.abs(Math.sin((Math.PI * u) / step)) * (run ? 0.24 : 0.11)
+      if (plan.mood === 1) p.eyes = 'blink'
+      break
+    }
+    case 'look':
+      p.dir = (u > 0.8 && u < 1.9 ? -s.dir : u > 2.6 && u < 3.0 ? -s.dir : s.dir) as 1 | -1
+      break
+    case 'hop':
+      p.lift = Math.abs(Math.sin((Math.PI * u) / 0.8)) * 0.33
+      p.mouth = 'smile'
+      break
+    case 'dance':
+      p.lift = Math.abs(Math.sin((Math.PI * u) / 0.55)) * 0.22
+      p.x = s.x0 + Math.sin(u * 11) * 0.12
+      p.mouth = 'smile'
+      p.heart = Math.floor(u / 0.55) % 2 === 0 ? 0 : 1
+      break
+    case 'sleep':
+      p.eyes = 'closed'
+      p.zs = Math.min(3, Math.floor((u % 2.4) / 0.6))
+      break
+    case 'wake':
+      p.bang = true
+      p.lift = Math.abs(Math.sin((Math.PI * u) / 0.8)) * 0.38
+      break
+    case 'spill':
+      p.mouth = 'open'
+      p.drops = [0.9, 1.8, 2.7].flatMap(d0 => (u >= d0 && u < d0 + 0.7 ? [{ dx: -s.dir * 1.1, lift: 1.5 * (1 - (u - d0) / 0.7) }] : []))
+      break
+    case 'peek':
+      p.mouth = u > 1 ? 'smile' : 'flat'
+      p.dir = (u < 1.4 ? s.dir : -s.dir) as 1 | -1
+      break
+    case 'yawn':
+      p.eyes = 'closed'
+      p.mouth = 'open'
+      break
+    case 'shake':
+      p.x = s.x0 + Math.sin(u * 40) * 0.1
+      p.bang = Math.floor(u / 0.3) % 2 === 0
+      p.mouth = 'open'
+      break
+  }
+  // A blink every few seconds, but not while asleep or yawning
+  if (p.eyes === 'open' && t % 3.7 > 3.54) p.eyes = 'blink'
+  return p
+}
