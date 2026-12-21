@@ -1,6 +1,6 @@
 import type { ClientSurface } from 'claude-code'
 
-import { BANG, BODY, CHILL, DROP, GLASSES, HEART, HAT_ROWS, LAPTOP_H, LAPTOP_W, MAX_LIFT, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SNOW_H, SNOW_W, SPRITE_H, SPRITE_W, STARS, SWEAT, TIE, ZEE, buildPlan, eyesPixels, hatPixels, laptopPixels, mouthPixels, poseAt, reactionPose, snowmanPixels, stowPose, workPose } from './mascot'
+import { BANG, BODY, CHILL, DROP, GLASSES, HATCUP, HATCUP_H, HATCUP_W, HEART, HAT_ROWS, LAPTOP_H, LAPTOP_W, MAX_LIFT, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SNOW_H, SNOW_W, SPRITE_H, SPRITE_W, STARS, SWEAT, TIE, ZEE, buildPlan, eyesPixels, hatPixels, laptopPixels, mouthPixels, poseAt, reactionPose, scarfPixels, scarfText, snowmanPixels, stowPose, workPose } from './mascot'
 import type { Mood, Pixel, Plan, Pose, Reaction } from './mascot'
 import type { Season } from './season'
 
@@ -108,7 +108,7 @@ export default function Carton(props: Props, surface: ClientSurface<State>) {
   const left0 = lying ? pose.x - (SPRITE_H * PX_W) / 2 : pose.x - half
   const top0 = rows - pose.lift - (lying ? SPRITE_W : SPRITE_H) * PX_H
   c.x = pose.x
-  c.top = rows - pose.lift - (SPRITE_H + (props.season === 'winter' ? HAT_ROWS : 0)) * PX_H
+  c.top = rows - pose.lift - (SPRITE_H + (hatPixels(props.season).length > 0 ? HAT_ROWS : 0)) * PX_H
   void MAX_LIFT
 
   const out: unknown[] = []
@@ -116,7 +116,7 @@ export default function Carton(props: Props, surface: ClientSurface<State>) {
   const box = (left: number, top: number, bw: number, bh: number, color: string) =>
     out.push(<Box key={`p${k++}`} position="absolute" left={left} top={top} width={bw} height={bh} backgroundColor={color} />)
   // Pixels of the sprite's own grid: leaned, then mirrored when it faces left, or turned onto its side when it lies
-  const put = (list: readonly Pixel[], origin: { left: number; top: number } = { left: left0, top: top0 }) => {
+  const put = (list: readonly Pixel[], origin: { left: number; top: number } = { left: left0, top: top0 }, mirror = true) => {
     for (const p of list) {
       let cc = p.c
       let rr = p.r
@@ -126,7 +126,7 @@ export default function Carton(props: Props, surface: ClientSurface<State>) {
       else if (lying === -1) { cc = p.r; rr = SPRITE_W - p.c - p.w; bw = p.h; bh = p.w }
       else {
         if (pose.lean) cc = p.c + Math.round((pose.lean * (SPRITE_H - 1 - (p.r + (p.h - 1) / 2))) / (SPRITE_H - 1))
-        if (pose.dir === -1) cc = SPRITE_W - cc - p.w
+        if (mirror && pose.dir === -1) cc = SPRITE_W - cc - p.w
       }
       box(origin.left + cc * PX_W, origin.top + rr * PX_H, bw * PX_W, bh * PX_H, p.color)
     }
@@ -150,10 +150,24 @@ export default function Carton(props: Props, surface: ClientSurface<State>) {
   put(BODY)
   put(eyesPixels(pose.eyes))
   put(mouthPixels(pose.mouth))
-  if (pose.laptopOpen > 0.5) { put(GLASSES); put(TIE) }
+  if (pose.laptopOpen > 0.5) put(GLASSES)
+  put(scarfPixels(props.season))
+  put(scarfText(props.season), { left: left0, top: top0 }, false)
+  if (pose.laptopOpen > 0.5) put(TIE)
   put(hatPixels(props.season))
   if (pose.shiver && !lying) put(CHILL)
 
+  // Its beanie, drawn over the carton's lower part when it sits in it
+  if (pose.hat) {
+    const f = pose.hat.fly
+    const scale = 0.4 + 0.6 * f
+    const cx = pose.x + pose.dir * 0.5 + (pose.hat.x - (pose.x + pose.dir * 0.5)) * f
+    const bottom = rows - pose.lift - 3 * PX_H + (3 * PX_H + pose.lift) * f - Math.sin(Math.PI * f) * 0.6
+    // on the ground it is where the beanie is, not where the carton happens to be
+    const gx = f >= 1 ? pose.hat.x : cx
+    const gb = f >= 1 ? rows : bottom
+    at(HATCUP, gx - (HATCUP_W * PX_W * scale) / 2, gb - HATCUP_H * PX_H * scale, scale)
+  }
   const side = pose.dir
   const rightX = pose.x + side * (half + 0.1)
   if (pose.laptop >= 0) {

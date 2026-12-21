@@ -36,7 +36,7 @@ test('carton: draws pixels inside its region, starts one clock, and sets no stat
     expect(b.props.width as number).toBeGreaterThan(0)
     expect(b.props.backgroundColor).toMatch(/^#/)
   }
-  expect(all(first)[0]?.props.height).toBe(3)
+  expect(all(first)[0]?.props.height).toBe(4)
   h.tick()
   expect((h.state() as { n: number }).n).toBe(1)
 
