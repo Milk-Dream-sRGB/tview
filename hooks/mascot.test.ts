@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { BODY, GLASSES, HATCUP, HATCUP_H, HATCUP_W, HAT_ROWS, HEART, LAPTOP_H, LAPTOP_W, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SPRITE_H, SPRITE_W, TIE, buildPlan, hatPixels, laptopPixels, moodOf, parseMascotMode, poseAt, reactionPose, scarfPixels, scarfText, snowmanPixels, stowPose, workPose } from './mascot'
+import { BODY, GLASSES, HEAD_HAT, HAT_ROWS, HEART, LAPTOP_H, LAPTOP_W, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SPRITE_H, SPRITE_W, TIE, buildPlan, hatPixels, laptopPixels, moodOf, parseMascotMode, poseAt, reactionPose, scarfPixels, snowmanPixels, stowPose, workPose } from './mascot'
 import type { Mood, Pixel } from './mascot'
 import type { Season } from './season'
 
@@ -39,8 +39,6 @@ test('mascot: every mood in every season has a loop that stays inside the region
           if (p.lift < 0) bad.push(`below the ground at ${t}`)
           // never taller than the region: the carton, a hat and its highest hop
           if (p.lift + (SPRITE_H + HAT_ROWS) * PX_H > MASCOT_ROWS) bad.push(`too tall at ${t}`)
-          // the beanie and the ice stay inside the region too
-          if (p.hat && (p.hat.x < 1 || p.hat.x > columns - 1)) bad.push(`beanie outside at ${t}`)
         }
         expect(bad).toEqual([])
         expect(Math.abs(poseAt(plan, 0).x - poseAt(plan, plan.total - 0.001).x)).toBeLessThan(0.4)
@@ -164,47 +162,38 @@ test('mascot: the drawing is a set of well formed pixels in Claude\'s colours, a
     for (const p of hatPixels(s)) expect(p.r).toBeGreaterThanOrEqual(-HAT_ROWS)
   }
   expect(hatPixels('winter')).toEqual([])
-  // the scarf is wider than the carton, lies below the mouth (rows 9 to 13) and says MILK, in letters that fit inside it
+  // the scarf is wider than the carton and lies below the mouth (rows 9 to 13); there is no writing on it
   wellFormed(scarfPixels('winter'))
-  wellFormed(scarfText('winter'))
   expect(scarfPixels('spring')).toEqual([])
-  expect(scarfText(null)).toEqual([])
   expect(Math.max(...scarfPixels('winter').map(p => p.w))).toBeGreaterThan(SPRITE_W)
   expect(scarfPixels('winter').filter(p => p.r < 14).every(p => p.r >= 9)).toBe(true)
-  const ink = scarfText('winter')
-  expect(ink.length).toBe(20)
-  expect(Math.min(...ink.map(p => p.c))).toBeGreaterThanOrEqual(-2)
-  expect(Math.max(...ink.map(p => p.c))).toBeLessThanOrEqual(11)
-  expect(ink.every(p => p.r >= 10 && p.r <= 12)).toBe(true)
-  // the beanie in its own colours (white and blue like the label)
-  wellFormed(HATCUP)
-  expect(HATCUP.some(p => p.color === '#5c8ee0')).toBe(true)
-  expect(Math.max(...HATCUP.map(p => p.c + p.w))).toBeLessThanOrEqual(HATCUP_W)
-  expect(Math.max(...HATCUP.map(p => p.r + p.h))).toBe(HATCUP_H)
+  // the beanie, in its own colours (white and blue like the label), snug on the head: no wider than the carton, above it
+  wellFormed(HEAD_HAT)
+  expect(HEAD_HAT.some(p => p.color === '#5c8ee0')).toBe(true)
+  expect(Math.max(...HEAD_HAT.map(p => p.w))).toBeLessThanOrEqual(SPRITE_W)
+  expect(Math.min(...HEAD_HAT.map(p => p.r))).toBeGreaterThanOrEqual(-HAT_ROWS)
   // the laptop is smaller than before and thin
   expect(LAPTOP_W).toBeLessThanOrEqual(12)
   expect(LAPTOP_H).toBeLessThanOrEqual(8)
 })
 
-test('mascot: in winter it takes a beanie out of its pocket, jumps into it, dozes in it and puts it away', () => {
+test('mascot: in winter it takes a beanie out of its pocket and puts it ON its head, wears it and takes it off', () => {
   for (const columns of [60, 120]) {
     const plan = buildPlan(columns, 0, 'winter')
-    const hats: number[] = []
-    let inside = false
-    let dozing = false
+    const flies: number[] = []
+    let worn = false
     for (let t = 0; t < plan.total; t += 0.05) {
       const p = poseAt(plan, t)
       if (p.hat) {
-        hats.push(p.hat.fly)
-        // sitting in it: on the ground, over the beanie
-        if (p.hat.fly === 1 && Math.abs(p.x - p.hat.x) < 0.1 && p.lift === 0) inside = true
-        if (p.hat.fly === 1 && p.zs > 0 && p.eyes === 'closed') dozing = true
+        flies.push(p.hat.fly)
+        if (p.hat.fly === 1) worn = true
       }
     }
-    expect(hats.length).toBeGreaterThan(20)
-    expect(Math.min(...hats)).toBeLessThan(0.1)
-    expect(Math.max(...hats)).toBe(1)
-    expect(inside && dozing).toBe(true)
+    expect(flies.length).toBeGreaterThan(20)
+    expect(Math.min(...flies)).toBeLessThan(0.1)
+    expect(worn).toBe(true)
+    // it comes down again: the last flights run from 1 back towards 0
+    expect(flies.some((f, i) => i > 0 && f < (flies[i - 1] as number))).toBe(true)
   }
   // no beanie in the other seasons
   for (const season of [null, 'spring', 'summer', 'autumn'] as const) {

@@ -94,13 +94,12 @@ export const mouthPixels = (m: Mouth) => MOUTH[m]
 
 // What it wears in each season (rows above the sprite are negative). Winter: no hat on the head (it hid that this is a
 // carton of milk); it has a wide red scarf with MILK on it, below the mouth, and a knitted beanie of its own colours that
-// it takes out of a pocket and jumps into (the 'hatdive' act)
+// it takes out of a pocket and puts on (the 'hatwear' act)
 const BLUE = '#5c8ee0'
 const KNIT = '#f4f7fb'
 const RIB = '#d6e2f2'
 const RED = '#d9534f'
 const RED_D = '#b23a37'
-const SCARF_INK = '#fff4ec'
 const HAT: Record<Season, Pixel[]> = {
   winter: [],
   spring: [px(0, -2, 2, 2, '#f0a6bf'), px(4, -3, 2, 2, '#f5d76e'), px(8, -2, 2, 2, '#f0a6bf'), px(2, -1, 2, 1, '#6aa86a'), px(6, -1, 2, 1, '#6aa86a'), px(1, 0, 8, 1, '#6aa86a')],
@@ -109,33 +108,18 @@ const HAT: Record<Season, Pixel[]> = {
 }
 export const hatPixels = (s: Season | null | undefined): Pixel[] => (s ? HAT[s] : [])
 
-// The scarf: a band across the body, 14 pixels wide (two more than the carton), rows 9 to 13, and a tail on the left.
-// The letters are drawn apart from it and not mirrored, so MILK reads the same whichever way it faces.
+// The scarf: a band across the body, 14 pixels wide (two more than the carton), rows 9 to 13, and a tail on the left
 export const SCARF: Pixel[] = [px(-2, 9, 14, 1, RED_D), px(-2, 10, 14, 3, RED), px(-2, 13, 14, 1, RED_D), px(-2, 14, 3, 2, RED), px(-2, 16, 3, 1, RED_D)]
-const GLYPHS: Record<string, string[]> = { M: ['X.X', 'XXX', 'X.X'], I: ['X', 'X', 'X'], L: ['X.', 'X.', 'XX'], K: ['X.X', 'XX.', 'X.X'] }
-export const SCARF_TEXT: Pixel[] = (() => {
-  const out: Pixel[] = []
-  let c = -1
-  for (const ch of 'MILK') {
-    const g = GLYPHS[ch] as string[]
-    g.forEach((row, r) => [...row].forEach((v, i) => { if (v === 'X') out.push(px(c + i, 10 + r, 1, 1, SCARF_INK)) }))
-    c += (g[0] as string).length + 1
-  }
-  return out
-})()
 export const scarfPixels = (s: Season | null | undefined): Pixel[] => (s === 'winter' ? SCARF : [])
-export const scarfText = (s: Season | null | undefined): Pixel[] => (s === 'winter' ? SCARF_TEXT : [])
 
-// The beanie it keeps in its pocket, in its own colours (white and blue like its label), seen from the front lying cuff up:
-// 12 pixels wide and 8 tall, bottom on the ground. It sits in front of the carton, so the carton looks to be inside it.
-export const HATCUP_W = 12
-export const HATCUP_H = 8
-export const HATCUP: Pixel[] = [
-  px(0, 0, 12, 1, KNIT), px(0, 1, 12, 1, RIB), px(1, 1, 1, 1, KNIT), px(3, 1, 1, 1, KNIT), px(5, 1, 1, 1, KNIT), px(7, 1, 1, 1, KNIT), px(9, 1, 1, 1, KNIT), px(11, 1, 1, 1, KNIT),
-  px(0, 2, 12, 1, BLUE), px(0, 3, 12, 1, KNIT), px(0, 4, 12, 1, BLUE), px(0, 5, 12, 1, KNIT), px(1, 6, 10, 1, BLUE), px(2, 7, 8, 1, '#4a78c8'),
+// The beanie it keeps in its pocket, in its own colours (white and blue like its label): it takes it out, throws it up and puts
+// it ON its head (the 'hatwear' act), wears it for a while, and takes it off again. Rows above the sprite are negative.
+export const HEAD_HAT: Pixel[] = [
+  px(4, -5, 2, 2, KNIT),
+  px(3, -4, 4, 1, BLUE), px(2, -3, 6, 1, BLUE), px(1, -2, 8, 1, KNIT), px(0, -1, 10, 1, BLUE),
+  px(0, 0, 10, 2, KNIT), px(1, 0, 1, 2, RIB), px(3, 0, 1, 2, RIB), px(5, 0, 1, 2, RIB), px(7, 0, 1, 2, RIB), px(9, 0, 1, 2, RIB),
 ]
-
-// The businesslike things: glasses on the eyes and a tie, in the colour of Claude
+// The businesslike things: glasses on the eyes and a tie
 export const GLASSES: Pixel[] = [
   px(3, 4, 3, 1, K), px(3, 7, 3, 1, K), px(3, 5, 1, 2, K), px(5, 5, 1, 2, K),
   px(6, 4, 3, 1, K), px(6, 7, 3, 1, K), px(6, 5, 1, 2, K), px(8, 5, 1, 2, K),
@@ -217,7 +201,7 @@ export function snowmanPixels(stage: number): Pixel[] {
 
 // ---------- What it does ----------
 
-type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake' | 'work' | 'build' | 'slip' | 'cheer' | 'hatdive'
+type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake' | 'work' | 'build' | 'slip' | 'cheer' | 'hatwear'
 type Act = { kind: Kind; d?: number; to?: number; speed?: number }
 
 // Columns per second: a stroll and a run
@@ -250,7 +234,7 @@ const OVERLOADED: Act[] = [
   { kind: 'walk', to: 0.5, speed: RUN }, { kind: 'yawn', d: 2 },
 ]
 // Winter adds a snowman to build and a patch of ice to slip on, after the third act of the calm script
-const WINTER_EXTRA: Act[] = [{ kind: 'walk', to: 0.2, speed: STROLL }, { kind: 'build', d: 9.5 }, { kind: 'walk', to: 0.45, speed: STROLL }, { kind: 'hatdive', d: 7.6 }, { kind: 'walk', to: 0.7, speed: STROLL }, { kind: 'slip', d: 4.4 }]
+const WINTER_EXTRA: Act[] = [{ kind: 'walk', to: 0.2, speed: STROLL }, { kind: 'build', d: 9.5 }, { kind: 'walk', to: 0.45, speed: STROLL }, { kind: 'hatwear', d: 9 }, { kind: 'walk', to: 0.7, speed: STROLL }, { kind: 'slip', d: 4.4 }]
 const SCRIPTS: Record<Mood, Act[]> = { 0: CALM, 1: TIRED, 2: OVERLOADED }
 const scriptFor = (mood: Mood, season: Season | null): Act[] => (mood === 0 && season === 'winter' ? [...CALM.slice(0, 3), ...WINTER_EXTRA, ...CALM.slice(3)] : SCRIPTS[mood])
 
@@ -282,11 +266,11 @@ export type Pose = {
   snow: { x: number; stage: number } | null
   // A patch of ice on the ground, from column to column
   ice: { x0: number; x1: number } | null
-  // Its beanie on the ground: where, and how far it has flown out of the pocket (0 pocket, 1 on the ground)
-  hat: { x: number; fly: number } | null
+  // Its beanie: how far it has flown from the pocket to its head (0 pocket, 1 on the head, worn)
+  hat: { fly: number } | null
 }
 
-type Slot = { kind: Kind; t0: number; d: number; x0: number; x1: number; dir: 1 | -1; speed: number; aux?: number }
+type Slot = { kind: Kind; t0: number; d: number; x0: number; x1: number; dir: 1 | -1; speed: number }
 export type Plan = { slots: Slot[]; total: number; columns: number; mood: Mood; snow: { x: number; t0: number; d: number } | null }
 
 const STEP = 0.62
@@ -320,7 +304,7 @@ export function buildPlan(columns: number, mood: Mood, season: Season | null = n
         if (x + dir * 3.8 > hi || x + dir * 3.8 < lo) dir = (dir * -1) as 1 | -1
         x1 = x + dir * 3.8
       }
-      slots.push({ kind: a.kind, t0: t, d, x0: x, x1, dir, speed: 0, aux: a.kind === 'hatdive' ? Math.max(2.2, Math.min(columns - 2.2, x + (x < columns / 2 ? 2.8 : -2.8))) : undefined })
+      slots.push({ kind: a.kind, t0: t, d, x0: x, x1, dir, speed: 0 })
       if (a.kind === 'build') snow = { x: Math.max(1.5, Math.min(columns - 1.5, x + (x < columns / 2 ? 2.6 : -2.6))), t0: t, d }
       t += d
       x = x1
@@ -403,8 +387,8 @@ export function poseAt(plan: Plan, time: number): Pose {
     case 'slip':
       Object.assign(p, slipPose(s, u))
       break
-    case 'hatdive':
-      Object.assign(p, hatDivePose(s, u))
+    case 'hatwear':
+      Object.assign(p, hatWearPose(u))
       break
   }
   if (plan.snow && t >= plan.snow.t0) {
@@ -447,28 +431,14 @@ export function stowPose(s: number): Partial<Pose> {
   return fly > 0 ? { laptop: 0, laptopFly: fly, laptopOpen: open } : {}
 }
 
-// The beanie: it comes out of the pocket and lands on the ground (0.8 s), the carton hops with joy, jumps in (it lands at 2.6 s
-// and the beanie, drawn over its lower part, hides its feet), dozes in it with z's, pops out (6.0 s) and puts the beanie away
-function hatDivePose(s: Slot, u: number): Partial<Pose> {
-  const hx = s.aux ?? s.x0
-  const toward: 1 | -1 = hx >= s.x0 ? 1 : -1
-  const fly = u < 0.8 ? u / 0.8 : u < 6.8 ? 1 : clamp01(1 - (u - 6.8) / 0.7)
-  const hat = { x: hx, fly }
-  const base = { hat, dir: toward, mouth: 'smile' as const }
-  if (u < 0.8) return base
-  if (u < 1.8) return { ...base, lift: hopAt(u - 0.8, 0.5, 0.25) }
-  if (u < 2.6) {
-    const k = (u - 1.8) / 0.8
-    return { ...base, x: s.x0 + (hx - s.x0) * k, lift: Math.sin(Math.PI * k) * 0.55 }
-  }
-  if (u < 6.0) {
-    return { ...base, x: hx + Math.sin(u * 2) * 0.04, eyes: 'closed', mouth: 'flat', zs: u > 3.2 ? Math.min(3, Math.floor(((u - 3.2) % 2.4) / 0.6)) : 0 }
-  }
-  if (u < 6.8) {
-    const k = (u - 6.0) / 0.8
-    return { ...base, x: hx + (s.x0 - hx) * k, lift: Math.sin(Math.PI * k) * 0.5, bang: k < 0.5, dir: (s.x0 >= hx ? 1 : -1) as 1 | -1 }
-  }
-  return { hat, x: s.x0, dir: (s.x0 >= hx ? 1 : -1) as 1 | -1, mouth: 'smile' }
+// The beanie: out of the pocket and up over its head (0.9 s), it lands, the carton hops with joy and wears it (to 7.4 s), then
+// takes it off and it flies back into the pocket (0.8 s)
+function hatWearPose(u: number): Partial<Pose> {
+  const fly = u < 0.9 ? u / 0.9 : u < 7.4 ? 1 : clamp01(1 - (u - 7.4) / 0.8)
+  if (u < 0.9) return { hat: { fly }, mouth: 'smile' }
+  if (u < 1.7) return { hat: { fly }, mouth: 'smile', lift: hopAt(u - 0.9, 0.8, 0.3) }
+  if (u < 7.4) return { hat: { fly }, mouth: u % 2.2 < 1.1 ? 'smile' : 'flat', lift: u > 3.2 && u < 4.4 ? hopAt(u - 3.2, 0.6, 0.18) : 0 }
+  return { hat: { fly }, mouth: 'smile' }
 }
 
 // On the ice: a few steps, a long slide with the arms of a windmill (a bang), a fall on its back, stars, and up again

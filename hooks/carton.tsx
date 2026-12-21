@@ -1,6 +1,6 @@
 import type { ClientSurface } from 'claude-code'
 
-import { BANG, BODY, CHILL, DROP, GLASSES, HATCUP, HATCUP_H, HATCUP_W, HEART, HAT_ROWS, LAPTOP_H, LAPTOP_W, MAX_LIFT, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SNOW_H, SNOW_W, SPRITE_H, SPRITE_W, STARS, SWEAT, TIE, ZEE, buildPlan, eyesPixels, hatPixels, laptopPixels, mouthPixels, poseAt, reactionPose, scarfPixels, scarfText, snowmanPixels, stowPose, workPose } from './mascot'
+import { BANG, BODY, CHILL, DROP, GLASSES, HEAD_HAT, HEART, HAT_ROWS, LAPTOP_H, LAPTOP_W, MAX_LIFT, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SNOW_H, SNOW_W, SPRITE_H, SPRITE_W, STARS, SWEAT, TIE, ZEE, buildPlan, eyesPixels, hatPixels, laptopPixels, mouthPixels, poseAt, reactionPose, scarfPixels, snowmanPixels, stowPose, workPose } from './mascot'
 import type { Mood, Pixel, Plan, Pose, Reaction } from './mascot'
 import type { Season } from './season'
 
@@ -89,7 +89,8 @@ export default function Carton(props: Props, surface: ClientSurface<State>) {
   let pose: Pose = poseAt(plan, still ? 0 : scriptT)
   if (!still) {
     const clear = { ...pose, drops: [], zs: 0, heart: -1 as const, bang: false, stars: 0 as const, lying: 0 as const, lean: 0 }
-    if (c.workStart !== null) pose = { ...clear, ...workPose((now - c.workStart) / 1000, props.mood === 2) }
+    // At the laptop it wears and carries nothing else: no beanie in flight, no snowman act in the way
+    if (c.workStart !== null) pose = { ...clear, hat: null, ...workPose((now - c.workStart) / 1000, props.mood === 2) }
     else if (c.cheerFrom !== null && now - c.cheerFrom < CHEER_MS) {
       pose = reactionPose('dance', (now - c.cheerFrom) / 1000, pose)
       // the laptop goes back into the pocket while it cheers
@@ -152,21 +153,24 @@ export default function Carton(props: Props, surface: ClientSurface<State>) {
   put(mouthPixels(pose.mouth))
   if (pose.laptopOpen > 0.5) put(GLASSES)
   put(scarfPixels(props.season))
-  put(scarfText(props.season), { left: left0, top: top0 }, false)
   if (pose.laptopOpen > 0.5) put(TIE)
   put(hatPixels(props.season))
   if (pose.shiver && !lying) put(CHILL)
 
-  // Its beanie, drawn over the carton's lower part when it sits in it
-  if (pose.hat) {
+  // Its beanie: on the head it is part of the carton; on its way from the pocket it flies up and over, growing
+  if (pose.hat && !lying) {
     const f = pose.hat.fly
-    const scale = 0.4 + 0.6 * f
-    const cx = pose.x + pose.dir * 0.5 + (pose.hat.x - (pose.x + pose.dir * 0.5)) * f
-    const bottom = rows - pose.lift - 3 * PX_H + (3 * PX_H + pose.lift) * f - Math.sin(Math.PI * f) * 0.6
-    // on the ground it is where the beanie is, not where the carton happens to be
-    const gx = f >= 1 ? pose.hat.x : cx
-    const gb = f >= 1 ? rows : bottom
-    at(HATCUP, gx - (HATCUP_W * PX_W * scale) / 2, gb - HATCUP_H * PX_H * scale, scale)
+    if (f >= 1) put(HEAD_HAT)
+    else {
+      const scale = 0.4 + 0.6 * f
+      const startX = pose.x + pose.dir * 0.5
+      const startY = rows - pose.lift - 4 * PX_H
+      const endX = pose.x
+      const endY = top0 - 5 * PX_H
+      const cx = startX + (endX - startX) * f
+      const cy = startY + (endY - startY) * f - Math.sin(Math.PI * f) * 0.7
+      at(HEAD_HAT, cx - (SPRITE_W * PX_W * scale) / 2, cy, scale)
+    }
   }
   const side = pose.dir
   const rightX = pose.x + side * (half + 0.1)
