@@ -3,6 +3,8 @@ import { test, expect } from 'claude-code/testing'
 import Carton from './carton'
 import { all, fakeUi } from './tree'
 
+const P = { columns: 100, mood: 0 as const, season: null, working: false, chill: false, hot: false, agents: 0, clicks: true }
+
 // A stand-in surface: the clock is kept so a test can run a frame by hand
 function surface(over: Record<string, unknown> = {}) {
   let state: unknown
@@ -22,9 +24,9 @@ function surface(over: Record<string, unknown> = {}) {
 
 test('carton: draws pixels inside its region, starts one clock, and sets no state on a tick of a window out of focus', () => {
   const h = surface()
-  const first = Carton({ columns: 100, mood: 0, season: 'winter' }, h.s)
+  const first = Carton({ ...P, season: 'winter' }, h.s)
   expect(h.state()).toBeDefined()
-  const again = Carton({ columns: 100, mood: 0, season: 'winter' }, h.s)
+  const again = Carton({ ...P, season: 'winter' }, h.s)
   const boxes = all(again).filter(n => n.props.position === 'absolute')
   // the body, face and a winter hat
   expect(boxes.length).toBeGreaterThan(30)
@@ -39,17 +41,17 @@ test('carton: draws pixels inside its region, starts one clock, and sets no stat
   expect((h.state() as { n: number }).n).toBe(1)
 
   const idle = surface({ isWindowFocused: false })
-  Carton({ columns: 100, mood: 0, season: null }, idle.s)
+  Carton({ ...P }, idle.s)
   idle.tick()
   expect((idle.state() as { n: number }).n).toBe(0)
 })
 
 test('carton: the mood changes the drawing (sweat, bead of it) and a still frame is drawn with less motion', () => {
-  const calm = surface(); Carton({ columns: 100, mood: 0, season: null }, calm.s)
-  const tired = surface(); Carton({ columns: 100, mood: 1, season: null }, tired.s)
-  const a = all(Carton({ columns: 100, mood: 0, season: null }, calm.s)).length
-  const b = all(Carton({ columns: 100, mood: 1, season: null }, tired.s)).length
+  const calm = surface(); Carton({ ...P }, calm.s)
+  const tired = surface(); Carton({ ...P, mood: 1 }, tired.s)
+  const a = all(Carton({ ...P }, calm.s)).length
+  const b = all(Carton({ ...P, mood: 1 }, tired.s)).length
   expect(b).toBeGreaterThan(a)
-  const still = surface({ isMotionReduced: true }); Carton({ columns: 100, mood: 0, season: null }, still.s)
-  expect(all(Carton({ columns: 100, mood: 0, season: null }, still.s)).length).toBeGreaterThan(20)
+  const still = surface({ isMotionReduced: true }); Carton({ ...P }, still.s)
+  expect(all(Carton({ ...P }, still.s)).length).toBeGreaterThan(20)
 })

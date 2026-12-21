@@ -6,8 +6,9 @@
 
 import type { Season } from './season'
 
-export type MascotMode = 'on' | 'off'
-export const parseMascotMode = (w: unknown): MascotMode | null => (w === 'on' || w === 'off' ? w : null)
+// on: alive and answers a click; quiet: the same, but takes no clicks (if the region ever gets in the way of the chat); off: gone
+export type MascotMode = 'on' | 'quiet' | 'off'
+export const parseMascotMode = (w: unknown): MascotMode | null => (w === 'on' || w === 'quiet' || w === 'off' ? w : null)
 
 // The chat's context decides the mood: calm, tired from 200k tokens, overloaded from 400k (the band's own orange and red)
 export type Mood = 0 | 1 | 2
@@ -45,11 +46,19 @@ export const PX_H = 1 / 9
 // Rows the carton's region takes: the carton, room to hop, and a hat
 export const MASCOT_ROWS = 3
 export const MASCOT_MIN_COLUMNS = 16
+// Rows of the drawing above the sprite at the most (a hat), and the highest a hop lifts it
+export const HAT_ROWS = 5
+export const MAX_LIFT = 0.45
 
 export type Pixel = { c: number; r: number; w: number; h: number; color: string }
 const px = (c: number, r: number, w: number, h: number, color: string): Pixel => ({ c, r, w, h, color })
 const W = PALETTE.W as string
 const K = PALETTE.k as string
+// Claude's own colours: terracotta and cream
+const ORANGE = '#d97757'
+const DEEP = '#b8583a'
+const CREAM = '#f5f1e8'
+const CREAM_SHADE = '#e3dccb'
 
 // The sprite as runs of one colour per row
 export const BODY: Pixel[] = SPRITE.flatMap((line, r) => {
@@ -80,17 +89,29 @@ const MOUTH: Record<Mouth, Pixel[]> = {
 export const eyesPixels = (e: Eyes) => EYES[e]
 export const mouthPixels = (m: Mouth) => MOUTH[m]
 
-// What it wears in each season, on its head (rows above the sprite are negative)
+// What it wears in each season: wide and low, in Claude's colours (rows above the sprite are negative)
 const HAT: Record<Season, Pixel[]> = {
-  winter: [px(3, -2, 4, 1, '#7fb2e5'), px(2, -1, 6, 1, '#7fb2e5'), px(2, 0, 6, 1, '#5a8fc9'), px(4, -3, 2, 1, '#ffffff')],
-  spring: [px(4, -2, 2, 2, '#f0a6bf'), px(3, -1, 4, 1, '#f0a6bf'), px(4, -1, 2, 1, '#f5d76e'), px(4, 0, 2, 1, '#6aa86a')],
-  summer: [px(3, 5, 7, 2, '#1b1f2a'), px(2, 5, 1, 1, '#1b1f2a'), px(5, 5, 1, 2, '#6f819f')],
-  autumn: [px(4, -2, 3, 1, '#d98a3d'), px(5, -1, 2, 1, '#b8642a'), px(3, -1, 2, 1, '#d98a3d'), px(6, 0, 1, 1, '#8a5a30')],
+  // a beanie with a deep cuff and a pompom, and a striped scarf with a tail
+  winter: [
+    px(4, -5, 2, 2, CREAM), px(2, -4, 6, 1, ORANGE), px(1, -3, 8, 1, ORANGE), px(0, -2, 10, 1, ORANGE), px(0, -1, 10, 1, DEEP),
+    px(-1, 0, 12, 1, CREAM), px(-1, 1, 12, 1, CREAM_SHADE),
+    px(-1, 3, 12, 1, ORANGE), px(-1, 4, 12, 1, CREAM), px(-1, 5, 2, 4, ORANGE), px(-1, 9, 2, 1, CREAM),
+  ],
+  spring: [px(0, -2, 2, 2, '#f0a6bf'), px(4, -3, 2, 2, '#f5d76e'), px(8, -2, 2, 2, '#f0a6bf'), px(2, -1, 2, 1, '#6aa86a'), px(6, -1, 2, 1, '#6aa86a'), px(1, 0, 8, 1, '#6aa86a')],
+  summer: [px(3, 5, 3, 2, '#1b1f2a'), px(6, 5, 3, 2, '#1b1f2a'), px(2, 5, 1, 1, '#1b1f2a'), px(9, 5, 1, 1, '#1b1f2a'), px(4, 5, 1, 1, '#6f819f')],
+  autumn: [px(1, -3, 8, 1, '#d98a3d'), px(-1, -2, 12, 2, DEEP), px(0, 0, 10, 1, '#8a5a30'), px(7, -4, 1, 1, '#8a5a30')],
 }
 export const hatPixels = (s: Season | null | undefined): Pixel[] => (s ? HAT[s] : [])
 
+// The businesslike things: glasses on the eyes and a tie, in the colour of Claude
+export const GLASSES: Pixel[] = [
+  px(3, 4, 3, 1, K), px(3, 7, 3, 1, K), px(3, 5, 1, 2, K), px(5, 5, 1, 2, K),
+  px(6, 4, 3, 1, K), px(6, 7, 3, 1, K), px(6, 5, 1, 2, K), px(8, 5, 1, 2, K),
+]
+export const TIE: Pixel[] = [px(4, 9, 2, 1, DEEP), px(4, 10, 2, 3, ORANGE)]
+
 export const HEART: Pixel[] = [[1, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]].map(([c, r]) => px(c as number, r as number, 1, 1, '#f08aa8'))
-// The z's of its sleep, three sizes; the "!" of a start; a bead of sweat; a drop of milk
+// The z's of its sleep, three sizes; the "!" of a start; a bead of sweat; a drop of milk; dizzy stars; cold marks
 const Z = '#8aa0c0'
 export const ZEE: Pixel[][] = [
   [px(0, 0, 2, 1, Z), px(1, 1, 1, 1, Z), px(0, 2, 2, 1, Z)],
@@ -100,24 +121,75 @@ export const ZEE: Pixel[][] = [
 export const BANG: Pixel[] = [px(0, 0, 1, 4, '#e8715f'), px(0, 5, 1, 1, '#e8715f')]
 export const SWEAT: Pixel[] = [px(0, 0, 1, 1, '#9fd0ff'), px(0, 1, 1, 2, '#9fd0ff')]
 export const DROP: Pixel[] = [px(0, 0, 2, 1, '#6f819f'), px(0, 1, 2, 2, W), px(0, 3, 2, 1, '#6f819f')]
+const STAR = '#f5d76e'
+export const STARS: Pixel[][] = [
+  [px(0, 2, 3, 1, STAR), px(1, 1, 1, 3, STAR), px(8, 0, 3, 1, STAR), px(9, -1, 1, 3, STAR), px(15, 3, 3, 1, STAR), px(16, 2, 1, 3, STAR)],
+  [px(3, 0, 3, 1, STAR), px(4, -1, 1, 3, STAR), px(11, 2, 3, 1, STAR), px(12, 1, 1, 3, STAR), px(18, 0, 3, 1, STAR), px(19, -1, 1, 3, STAR)],
+]
+export const CHILL: Pixel[] = [px(-3, 5, 1, 3, '#9fd0ff'), px(-5, 6, 1, 2, '#9fd0ff'), px(12, 5, 1, 3, '#9fd0ff'), px(14, 6, 1, 2, '#9fd0ff')]
+
+// The laptop: 14 by 10 pixels, three frames of what the screen shows (Claude's orange lines being written)
+const SCREEN = '#1e2430'
+const FRAME = '#3a4150'
+const BASE = '#aab4c4'
+export const LAPTOP_W = 14
+export const LAPTOP_H = 10
+export const laptopPixels = (frame: number): Pixel[] => {
+  const lines = [
+    [px(2, 2, 5, 1, ORANGE), px(2, 4, 3, 1, CREAM)],
+    [px(2, 2, 7, 1, ORANGE), px(2, 4, 5, 1, CREAM), px(2, 6, 2, 1, ORANGE)],
+    [px(2, 2, 9, 1, ORANGE), px(2, 4, 7, 1, CREAM), px(2, 6, 6, 1, ORANGE), px(9, 6, 1, 1, W)],
+  ][((frame % 3) + 3) % 3] as Pixel[]
+  return [px(0, 0, 14, 8, FRAME), px(1, 1, 12, 6, SCREEN), ...lines, px(-1, 8, 16, 2, BASE)]
+}
+
+// The snowman (winter): built in stages, ground to head. Rows are from its top; e eye, a carrot, u button, k hat
+const SNOW = [
+  '...kkkk...', '...kkkk...', '..kkkkkk..',
+  '...oooo...', '..oWeWeo..', '..oWWaao..', '...oooo...',
+  '..oooooo..', '.oWWWWWWo.', '.oWWuWWWo.', '.oWWWWWWo.', '..oooooo..',
+  '.oooooooo.', 'oWWWWWWWWo', 'oWWuWWWWWo', 'oWWWWWWWWo', '.oooooooo.',
+]
+export const SNOW_W = 10
+export const SNOW_H = SNOW.length
+const SNOW_COLOR: Record<string, string> = { o: '#8fa6bd', W: '#ffffff', k: '#2a2f3a', e: '#2a2f3a', a: ORANGE, u: '#2a2f3a' }
+// Stage 1 the base, 2 the middle, 3 the head, 4 the hat, the face and the buttons
+export function snowmanPixels(stage: number): Pixel[] {
+  const out: Pixel[] = []
+  SNOW.forEach((line, r) => {
+    const need = r >= 12 ? 1 : r >= 7 ? 2 : r >= 3 ? 3 : 4
+    if (stage < need) return
+    let c = 0
+    while (c < line.length) {
+      const ch = line[c] as string
+      let e = c
+      while (e < line.length && line[e] === ch) e++
+      // The face and the buttons come with the hat
+      const key = stage < 4 && 'eau'.includes(ch) ? 'W' : ch
+      if (ch !== '.') out.push(px(c, r, e - c, 1, SNOW_COLOR[key] as string))
+      c = e
+    }
+  })
+  return out
+}
 
 // ---------- What it does ----------
 
-type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake'
+type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake' | 'work' | 'build' | 'slip' | 'cheer'
 type Act = { kind: Kind; d?: number; to?: number; speed?: number }
 
 // Columns per second: a stroll and a run
 const STROLL = 3.2
 const RUN = 8
 
-// Calm: a stroll with a look around, hops, a dance, a sleep and a spill of milk
+// Calm: a stroll with a look around, hops, a dance, a sleep, a spill of milk, and a spell of work at the laptop
 const CALM: Act[] = [
   { kind: 'walk', to: 0.3, speed: STROLL }, { kind: 'look', d: 3.6 }, { kind: 'hop', d: 2.4 },
   { kind: 'walk', to: 0.62, speed: STROLL }, { kind: 'spill', d: 4.2 },
   { kind: 'walk', to: 0.92, speed: RUN }, { kind: 'dance', d: 4.4 },
   { kind: 'walk', to: 0.74, speed: STROLL }, { kind: 'sleep', d: 9 }, { kind: 'wake', d: 1.6 },
   { kind: 'walk', to: 0.04, speed: RUN }, { kind: 'peek', d: 3 },
-  { kind: 'walk', to: 0.3, speed: STROLL }, { kind: 'hop', d: 2.4 },
+  { kind: 'walk', to: 0.3, speed: STROLL }, { kind: 'work', d: 9 }, { kind: 'cheer', d: 2.2 },
   { kind: 'walk', to: 0.5, speed: STROLL }, { kind: 'look', d: 3.6 },
 ]
 // Tired (200k and more): slow, yawns, sweats, dozes more
@@ -127,15 +199,18 @@ const TIRED: Act[] = [
   { kind: 'walk', to: 0.8, speed: STROLL * 0.5 }, { kind: 'yawn', d: 2.4 }, { kind: 'look', d: 3 },
   { kind: 'walk', to: 0.5, speed: STROLL * 0.5 }, { kind: 'sleep', d: 8 }, { kind: 'wake', d: 1.6 },
 ]
-// Overloaded (400k and more): runs about, trembles, spills milk, bursts into hops
+// Overloaded (400k and more): runs about, trembles, spills milk, types in a hurry
 const OVERLOADED: Act[] = [
   { kind: 'walk', to: 0.15, speed: RUN * 1.2 }, { kind: 'shake', d: 2.6 },
   { kind: 'walk', to: 0.85, speed: RUN * 1.2 }, { kind: 'spill', d: 4.2 },
-  { kind: 'walk', to: 0.4, speed: RUN * 1.2 }, { kind: 'shake', d: 2.6 }, { kind: 'hop', d: 2.4 },
+  { kind: 'walk', to: 0.4, speed: RUN * 1.2 }, { kind: 'work', d: 6 }, { kind: 'shake', d: 2.6 },
   { kind: 'walk', to: 0.9, speed: RUN * 1.2 }, { kind: 'shake', d: 2.6 },
   { kind: 'walk', to: 0.5, speed: RUN }, { kind: 'yawn', d: 2 },
 ]
+// Winter adds a snowman to build and a patch of ice to slip on, after the third act of the calm script
+const WINTER_EXTRA: Act[] = [{ kind: 'walk', to: 0.2, speed: STROLL }, { kind: 'build', d: 9.5 }, { kind: 'walk', to: 0.7, speed: STROLL }, { kind: 'slip', d: 4.4 }]
 const SCRIPTS: Record<Mood, Act[]> = { 0: CALM, 1: TIRED, 2: OVERLOADED }
+const scriptFor = (mood: Mood, season: Season | null): Act[] => (mood === 0 && season === 'winter' ? [...CALM.slice(0, 3), ...WINTER_EXTRA, ...CALM.slice(3)] : SCRIPTS[mood])
 
 export type Pose = {
   // Centre of the carton in columns from the region's left edge, and its lift in rows
@@ -150,24 +225,37 @@ export type Pose = {
   bang: boolean
   sweat: boolean
   drops: { dx: number; lift: number }[]
+  // Lying on its side, head to the right (1) or to the left (-1); the lean in pixels at the top (towards where it faces)
+  lying: 0 | 1 | -1
+  lean: number
+  // 0 none, else the frame (1 or 2) of dizzy stars
+  stars: 0 | 1 | 2
+  // The laptop frame, or -1; glasses and tie go with it
+  laptop: number
+  shiver: boolean
+  // The snowman standing near: its centre column and stage (0 none)
+  snow: { x: number; stage: number } | null
+  // A patch of ice on the ground, from column to column
+  ice: { x0: number; x1: number } | null
 }
 
 type Slot = { kind: Kind; t0: number; d: number; x0: number; x1: number; dir: 1 | -1; speed: number }
-export type Plan = { slots: Slot[]; total: number; columns: number; mood: Mood }
+export type Plan = { slots: Slot[]; total: number; columns: number; mood: Mood; snow: { x: number; t0: number; d: number } | null }
 
 const STEP = 0.62
 const HALF = (SPRITE_W * PX_W) / 2 // half of the carton's width in columns
 
 // The timeline for a region `columns` wide: where it is and what it does at every second of one loop
-export function buildPlan(columns: number, mood: Mood): Plan {
+export function buildPlan(columns: number, mood: Mood, season: Season | null = null): Plan {
   const lo = HALF + 0.4
   const hi = Math.max(lo + 1, columns - HALF - 0.4)
   const xAt = (fr: number) => lo + (hi - lo) * fr
   const slots: Slot[] = []
+  let snow: Plan['snow'] = null
   let t = 0
   let x = xAt(0.5)
   let dir: 1 | -1 = 1
-  for (const a of SCRIPTS[mood]) {
+  for (const a of scriptFor(mood, season)) {
     if (a.kind === 'walk') {
       const x1 = xAt(a.to as number)
       if (Math.abs(x1 - x) < 0.2) continue
@@ -179,27 +267,36 @@ export function buildPlan(columns: number, mood: Mood): Plan {
       x = x1
     } else {
       const d = a.d ?? 2
-      slots.push({ kind: a.kind, t0: t, d, x0: x, x1: x, dir, speed: 0 })
+      let x1 = x
+      if (a.kind === 'slip') {
+        // Slides on in the way it walks; turns back if the ice would take it past the edge
+        if (x + dir * 3.8 > hi || x + dir * 3.8 < lo) dir = (dir * -1) as 1 | -1
+        x1 = x + dir * 3.8
+      }
+      slots.push({ kind: a.kind, t0: t, d, x0: x, x1, dir, speed: 0 })
+      if (a.kind === 'build') snow = { x: x + (x < columns / 2 ? 2.6 : -2.6), t0: t, d }
       t += d
+      x = x1
     }
   }
-  return { slots, total: Math.max(t, 8), columns, mood }
+  return { slots, total: Math.max(t, 8), columns, mood, snow }
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+const hopAt = (u: number, every: number, h: number) => Math.abs(Math.sin((Math.PI * u) / every)) * h
+const NONE = { lying: 0 as const, lean: 0, stars: 0 as const, laptop: -1, shiver: false, snow: null, ice: null }
 
 // The pose at `time` seconds into the loop (any number: it wraps)
 export function poseAt(plan: Plan, time: number): Pose {
   const t = ((time % plan.total) + plan.total) % plan.total
   const s = plan.slots.find(k => t >= k.t0 && t < k.t0 + k.d) ?? (plan.slots[plan.slots.length - 1] as Slot)
   const u = t - s.t0
-  const p: Pose = { x: s.x0, lift: 0, dir: s.dir, eyes: 'open', mouth: 'flat', zs: 0, heart: -1, bang: false, sweat: plan.mood > 0, drops: [] }
+  const p: Pose = { x: s.x0, lift: 0, dir: s.dir, eyes: 'open', mouth: 'flat', zs: 0, heart: -1, bang: false, sweat: plan.mood > 0, drops: [], ...NONE }
   switch (s.kind) {
     case 'walk': {
       const run = s.speed > 6
-      const step = run ? 0.34 : STEP
       p.x = s.x0 + (s.x1 - s.x0) * clamp01(u / s.d)
-      p.lift = Math.abs(Math.sin((Math.PI * u) / step)) * (run ? 0.24 : 0.11)
+      p.lift = hopAt(u, run ? 0.34 : STEP, run ? 0.24 : 0.11)
       if (plan.mood === 1) p.eyes = 'blink'
       break
     }
@@ -207,11 +304,11 @@ export function poseAt(plan: Plan, time: number): Pose {
       p.dir = (u > 0.8 && u < 1.9 ? -s.dir : u > 2.6 && u < 3.0 ? -s.dir : s.dir) as 1 | -1
       break
     case 'hop':
-      p.lift = Math.abs(Math.sin((Math.PI * u) / 0.8)) * 0.33
+      p.lift = hopAt(u, 0.8, 0.33)
       p.mouth = 'smile'
       break
     case 'dance':
-      p.lift = Math.abs(Math.sin((Math.PI * u) / 0.55)) * 0.22
+      p.lift = hopAt(u, 0.55, 0.22)
       p.x = s.x0 + Math.sin(u * 11) * 0.12
       p.mouth = 'smile'
       p.heart = Math.floor(u / 0.55) % 2 === 0 ? 0 : 1
@@ -222,7 +319,7 @@ export function poseAt(plan: Plan, time: number): Pose {
       break
     case 'wake':
       p.bang = true
-      p.lift = Math.abs(Math.sin((Math.PI * u) / 0.8)) * 0.38
+      p.lift = hopAt(u, 0.8, 0.38)
       break
     case 'spill':
       p.mouth = 'open'
@@ -241,8 +338,82 @@ export function poseAt(plan: Plan, time: number): Pose {
       p.bang = Math.floor(u / 0.3) % 2 === 0
       p.mouth = 'open'
       break
+    case 'work':
+      Object.assign(p, workPose(u, plan.mood === 2))
+      break
+    case 'cheer':
+      p.lift = hopAt(u, 0.55, 0.3)
+      p.mouth = 'smile'
+      p.heart = Math.floor(u / 0.55) % 2 === 0 ? 0 : 1
+      break
+    case 'build':
+      // Rolls the snow to and fro, then hops about the finished snowman
+      p.x = s.x0 + (u < 6 ? Math.sin(u * 2.2) * 0.5 : 0)
+      p.lift = u < 6 ? hopAt(u, 0.45, 0.06) : hopAt(u, 0.6, 0.3)
+      p.mouth = u > 7.4 ? 'smile' : 'flat'
+      p.dir = (plan.snow && plan.snow.x > s.x0 ? 1 : -1) as 1 | -1
+      break
+    case 'slip':
+      Object.assign(p, slipPose(s, u))
+      break
+  }
+  if (plan.snow && t >= plan.snow.t0) {
+    const q = t - plan.snow.t0
+    // The stages come as it works; it stands from the end of the loop's act to the start of the next loop
+    p.snow = { x: plan.snow.x, stage: q < 1.5 ? 0 : q < 3.5 ? 1 : q < 5.5 ? 2 : q < 7 ? 3 : 4 }
   }
   // A blink every few seconds, but not while asleep or yawning
   if (p.eyes === 'open' && t % 3.7 > 3.54) p.eyes = 'blink'
+  return p
+}
+
+// At the laptop: glasses and tie on, typing, the lift of a key now and then (faster when overloaded)
+export function workPose(u: number, hurry = false): Partial<Pose> {
+  const beat = hurry ? 0.14 : 0.3
+  return { laptop: Math.floor(u / beat) % 3, lift: Math.floor(u / beat) % 2 === 0 ? 0 : 0.04, eyes: 'open', mouth: 'flat', sweat: hurry }
+}
+
+// On the ice: a few steps, a long slide with the arms of a windmill (a bang), a fall on its back, stars, and up again
+function slipPose(s: Slot, u: number): Partial<Pose> {
+  const ice = { x0: Math.min(s.x0, s.x1) + 0.4, x1: Math.max(s.x0, s.x1) + 1.2 }
+  const slide = clamp01((u - 0.7) / 0.9)
+  const x = s.x0 + s.dir * (0.5 * clamp01(u / 0.7) + 3.3 * slide * slide)
+  if (u < 0.7) return { x, ice, lift: hopAt(u, STEP, 0.1) }
+  if (u < 1.6) return { x, ice, lean: -slide * 5, bang: true, mouth: 'open', lift: 0.05 }
+  if (u < 3.4) return { x: s.x1, ice, lying: (-s.dir) as 1 | -1, stars: (Math.floor(u / 0.3) % 2 === 0 ? 1 : 2) as 1 | 2, eyes: 'closed' }
+  return { x: s.x1, ice, lean: Math.sin((u - 3.4) * 18) * 2, mouth: 'open' }
+}
+
+// ---------- What a click does ----------
+
+export type Reaction = 'fall' | 'startle' | 'dance'
+export const REACTION_S: Record<Reaction, number> = { fall: 3.0, startle: 1.2, dance: 4.4 }
+
+// A reaction laid over the pose it was in (`base`): tips over and lies dizzy, or jumps with a bang, or dances
+export function reactionPose(kind: Reaction, u: number, base: Pose): Pose {
+  const p: Pose = { ...base, drops: [], zs: 0, heart: -1, bang: false, laptop: -1, shiver: false, lying: 0, lean: 0, stars: 0 }
+  if (kind === 'startle') {
+    p.lift = hopAt(u, 0.6, 0.45)
+    p.bang = true
+    p.mouth = 'open'
+  } else if (kind === 'dance') {
+    p.lift = hopAt(u, 0.55, 0.22)
+    p.x = base.x + Math.sin(u * 11) * 0.12
+    p.mouth = 'smile'
+    p.heart = Math.floor(u / 0.55) % 2 === 0 ? 0 : 1
+  } else if (u < 0.45) {
+    // wobbles, harder and harder
+    p.lean = Math.sin(u * 30) * (1 + u * 6)
+    p.mouth = 'open'
+    p.bang = true
+  } else if (u < 2.3) {
+    p.lying = base.dir
+    p.stars = Math.floor(u / 0.3) % 2 === 0 ? 1 : 2
+    p.eyes = 'closed'
+    p.lift = 0
+  } else {
+    p.lean = Math.sin((u - 2.3) * 18) * 2
+    p.mouth = 'open'
+  }
   return p
 }

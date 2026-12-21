@@ -51,7 +51,7 @@ const paneHelp = atom({ plugin: 'tview', key: 'paneHelp' } as const, false)
 const paneLang = atom({ plugin: 'tview', key: 'paneLang' } as const, 'ru')
 // The seasonal drawing under the band: `auto` (by the calendar), `off` or a named season; kept in the store as `season`
 const seasonMode = atom({ plugin: 'tview', key: 'seasonMode' } as const, 'auto')
-// The milk carton above the band (beta): `on` or `off`; kept in the store as `mascot`
+// The milk carton above the band (beta): `on`, `quiet` (no clicks) or `off`; kept in the store as `mascot`
 const mascotMode = atom({ plugin: 'tview', key: 'mascotMode' } as const, 'on')
 // Columns the carton keeps clear of the chat's width, and how far its right end sits from the prompt's right edge (tune by eye)
 const CARTON_MARGIN = 8
@@ -415,13 +415,13 @@ async function statCommand($: EngineInterface, args: string) {
   if (word === 'mascot') {
     if (arg !== undefined) {
       const m = parseMascotMode(arg)
-      if (m === null) return say('Пакет молока: /tview mascot on | off', 'Milk carton: /tview mascot on | off')
+      if (m === null) return say('Пакет молока: /tview mascot on | quiet | off', 'Milk carton: /tview mascot on | quiet | off')
       await setMascot($, m)
     }
     const m = parseMascotMode(await $.store.get('mascot')) ?? 'on'
     return say(
-      `Пакет молока над панелью: ${m === 'on' ? 'включён' : 'выключен'}. Он гуляет по всей ширине, спит, танцует и проливает молоко. Сменить: /tview mascot on | off`,
-      `The milk carton above the band: ${m}. It walks the whole width, sleeps, dances and spills milk. Change: /tview mascot on | off`,
+      `Пакет молока над панелью: ${m === 'on' ? 'включён' : m === 'quiet' ? 'включён, но без кликов' : 'выключен'}. Он гуляет по всей ширине, работает за ноутбуком, пока идёт ответ, мёрзнет, когда остывает кэш, потеет у предела лимита, ведёт за собой маленьких помощников по числу агентов, одевается по сезону, на клик падает. Сменить: /tview mascot on | quiet | off`,
+      `The milk carton above the band: ${m}. It walks the whole width, works at a laptop while an answer runs, shivers as the cache cools, sweats near the limit, leads small helpers for the running agents, dresses for the season and falls over when clicked. Change: /tview mascot on | quiet | off`,
     )
   }
   if (word === 'debug') return debugReport($)
@@ -669,7 +669,8 @@ export const register: Register = on => {
   // the surface module `carton.tsx` on the app's own clock, so this hook runs only when the context, the season or the
   // width changes. No Client (a plain terminal main screen) or a narrow window: no carton.
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    if ((await read($, mascotMode)) !== 'on') return next(e)
+    const mode = await read($, mascotMode)
+    if (mode === 'off') return next(e)
     const ui = $.ui.resolve(e)
     if (!('Client' in ui) || ui.Client === undefined) return next(e)
     const { Box, Client } = ui
@@ -677,11 +678,18 @@ export const register: Register = on => {
     if (columns < MASCOT_MIN_COLUMNS) return next(e)
     const c = await read($, ctx)
     const season = activeSeason(await read($, seasonMode), new Date((await read($, now)) || Date.now()))
+    // What the chat is doing, in steps so that it redraws only when a step changes: the cache within 5 minutes of cooling,
+    // the 5-hour limit from 90%, the number of running subagents
+    const f = await read($, five)
+    const left = cacheMsLeft(await read($, cache), (await read($, tokens))?.at, (await read($, now)) || Date.now())
+    const chill = left !== null && left > 0 && left < 5 * 60_000
+    const hot = f !== null && f.percent >= 90
+    const running = (await read($, agents)).length
     const own = await next(e)
     const cell = (
       <Box width={0} height={1}>
         <Box position="absolute" anchor="above" bottom={0} left={-columns - CARTON_SHIFT} width={columns} height={MASCOT_ROWS}>
-          <Client key="carton" module="./carton.tsx" props={{ columns, mood: moodOf(c?.tokens), season }} width={columns} height={MASCOT_ROWS} />
+          <Client key="carton" module="./carton.tsx" props={{ columns, mood: moodOf(c?.tokens), season, working: e.props.isWorking, chill, hot, agents: running, clicks: mode === 'on' }} width={columns} height={MASCOT_ROWS} />
         </Box>
       </Box>
     )
