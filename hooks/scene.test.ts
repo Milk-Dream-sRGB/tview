@@ -9,7 +9,9 @@ const DAY = new Date(2026, 11, 22, 14, 0, 0).getTime()
 const NIGHT = new Date(2026, 11, 22, 1, 0, 0).getTime()
 const has = (list: Rect[], color: string) => list.some(r => r.color === color)
 const HAMMER = '#a5744a'
-const FUR = '#e59a55'
+const AKITA = '#d9823f'
+const POM = '#f2b366'
+const CAMERA_GLASS = '#5c8ee0'
 const BLANKET_C = '#5f6fb5'
 const SUN_C = '#f5c14e'
 const BANG = '#e8715f'
@@ -75,7 +77,7 @@ test('scene: each part of the day has its own things, and all stay inside the re
     return seen
   }
   const morning = run(new Date(2026, 11, 22, 8, 0, 0).getTime())
-  expect(morning.has(SUN_C) && morning.has(FUR)).toBe(true)
+  expect(morning.has(SUN_C) && morning.has(AKITA) && morning.has(POM)).toBe(true)
   const day = run(DAY)
   expect(day.has(SUN_C)).toBe(false)
   expect(day.has('#d9a05b')).toBe(true)
@@ -83,7 +85,23 @@ test('scene: each part of the day has its own things, and all stay inside the re
   expect(evening.has('#8a3f5c')).toBe(true)
   const night = run(NIGHT)
   expect(night.has(BLANKET_C) && night.has(MOON)).toBe(true)
-  expect(night.has(FUR)).toBe(false)
+  expect(night.has(AKITA) && night.has(POM)).toBe(true)
+})
+
+test('scene: each season brings its own scene, and winter a little snow', () => {
+  const c = newCtl(DAY)
+  const flakes = scene(c, { ...P, season: 'winter' }, DAY).filter(r => r.color === '#dbe9ff')
+  expect(flakes.length).toBeGreaterThan(2)
+  for (const [season, color] of [['spring', '#c96f4a'], ['summer', '#f08aa8'], ['autumn', '#e0a93f']] as const) {
+    const k = newCtl(DAY)
+    let seen = false
+    for (let t = 0; t < 200_000 && !seen; t += 500) {
+      k.busyAt = DAY + t
+      seen = has(scene(k, { ...P, season }, DAY + t), color)
+    }
+    expect(seen).toBe(true)
+  }
+  expect(CAMERA_GLASS).toMatch(/^#/)
 })
 
 test('scene: merging joins neighbours of one colour and keeps the order of what overlaps', () => {

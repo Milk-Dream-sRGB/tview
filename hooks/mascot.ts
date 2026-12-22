@@ -131,7 +131,7 @@ export const armPixels = (front: Arm, rear: Arm): Pixel[] => [
   ...ARM[front].map(([c, r, w, h, col]) => px(c, r, w, h, col)),
 ]
 
-export type Item = 'glass' | 'hammer' | 'spyglass' | 'mug' | 'spark' | 'cookie' | 'book'
+export type Item = 'glass' | 'hammer' | 'spyglass' | 'mug' | 'spark' | 'cookie' | 'book' | 'camera' | 'photo' | 'can' | 'icecream'
 const WOOD = '#a5744a'
 const STEEL = '#aab4c4'
 const GLASS_C = '#bfe3f7'
@@ -158,6 +158,19 @@ export const itemPixels = (item: Item, f: number, arm: Arm): Pixel[] => {
     return [...rows.map(([dx, dy, w]) => px(c + dx + (dy < 3 ? f : 0), r + dy, Math.max(1, w - (dy < 3 ? f : 0)), 1, COOKIE)), px(c + 2, r + 3, 1, 1, CHOCO), px(c + 3, r + 1, 1, 1, CHOCO)]
   }
   if (item === 'book') return [px(10, 8, 4, 5, '#8a3f5c'), px(14, 8, 4, 5, '#8a3f5c'), px(11, 9, 3, 3, CREAM), px(14, 9, 3, 3, CREAM), px(13, 8, 1, 5, DEEP), ...(f % 2 ? [px(14, 6, 1, 3, CREAM_SHADE)] : [])]
+  if (item === 'camera') {
+    // held beside the face, never over it
+    return [px(12, 4, 3, 1, STEEL), px(17, 4, 1, 1, ORANGE), px(11, 5, 8, 5, K), px(13, 6, 4, 3, STEEL), px(14, 6, 2, 3, BLUE), px(14, 6, 1, 1, KNIT)]
+  }
+  if (item === 'photo') {
+    // the picture it took: a little apricot dog on blue
+    return [px(11, 2, 8, 9, '#ffffff'), px(12, 3, 6, 6, '#9fd0ff'), px(12, 7, 6, 2, '#7fbf6a'), px(13, 4, 1, 1, '#d9823f'), px(16, 4, 1, 1, '#d9823f'), px(13, 5, 4, 2, '#f2b366'), px(14, 5, 1, 1, K), px(16, 5, 1, 1, K), px(14, 7, 2, 1, '#ffe2b5')]
+  }
+  if (item === 'can') return [px(12, 9, 4, 4, '#6fae9f'), px(11, 8, 1, 3, '#6fae9f'), px(16, 10, 1, 1, '#6fae9f'), px(17, 9, 2, 1, '#6fae9f'), ...(f % 2 ? [px(18, 11, 1, 1, '#9fd0ff'), px(19, 13, 1, 1, '#9fd0ff')] : [px(19, 11, 1, 1, '#9fd0ff'), px(18, 14, 1, 1, '#9fd0ff')])]
+  if (item === 'icecream') {
+    const [c, r] = arm === 'mouth' ? [6, 4] : [12, 4]
+    return [px(c + 1, r, 2, 1, '#f08aa8'), px(c, r + 1, 4, 2, '#f08aa8'), px(c, r + 3, 4, 1, CREAM), px(c, r + 4, 4, 1, COOKIE), px(c + 1, r + 5, 2, 2, COOKIE), ...(f % 4 === 3 ? [px(c + 4, r + 4, 1, 2, '#f08aa8')] : [])]
+  }
   // Claude's spark, tossed from hand to hand
   const [c, r] = [[12, 3], [10, -2], [4, -4], [-2, -2], [-4, 3], [-2, -2], [4, -4], [10, -2]][f % 8] as [number, number]
   return [px(c + 1, r - 1, 1, 3, ORANGE), px(c, r, 3, 1, ORANGE)]
@@ -181,21 +194,60 @@ export const steam = (f: number): Pixel[] =>
     return px(c + (Math.floor((h + i) / 2) % 2), -2 - h, 1, 2, h > 5 ? '#8aa0c0' : KNIT)
   }))
 
-// A small ginger cat that comes for the spilled milk, looking left; 11 by 8 pixels. Head up or down to lap, the tail sways
-const FUR = '#e59a55'
-const FUR_D = '#b86f33'
-export const CAT_W = 11
-export const CAT_H = 8
-export const catPixels = (f: number, lap: boolean): Pixel[] => {
-  const d = lap ? 2 : 0
-  return [
-    px(0, d, 1, 2, FUR_D), px(3, d, 1, 2, FUR_D), px(0, 1 + d, 4, 3, FUR), px(1, 2 + d, 1, 1, K),
-    ...(lap && f % 2 ? [px(0, 6, 1, 1, '#f08aa8')] : []),
-    px(3, 4, 6, 3, FUR), px(5, 4, 1, 1, FUR_D), px(7, 4, 1, 1, FUR_D),
-    px(3, 7, 1, 1, FUR_D), px(5, 7, 1, 1, FUR_D), px(8, 7, 1, 1, FUR_D),
-    px(9, 4, 1, 1, FUR), px(10, f % 2 ? 1 : 2, 1, 3, FUR),
-  ]
-}
+// A drawing written as rows of letters, turned into runs of one colour
+const art = (lines: string[], colors: Record<string, string>): Pixel[] =>
+  lines.flatMap((line, r) => {
+    const out: Pixel[] = []
+    let c = 0
+    while (c < line.length) {
+      const ch = line[c] as string
+      let e = c
+      while (e < line.length && line[e] === ch) e++
+      if (ch !== '.') out.push(px(c, r, e - c, 1, colors[ch] as string))
+      c = e
+    }
+    return out
+  })
+
+// Two dogs come to visit, both drawn looking left. An akita: red with a cream muzzle and chest, pointed ears, the tail curled
+// over its back. A German small spitz (pomeranian): a round apricot ball of fluff with a big ruff. `step` 0 stands, 1 and 2
+// walk; `wag` moves the tail
+const DOG = { R: '#d9823f', W: '#fbf1dd', P: '#f2b366', L: '#ffe2b5', k: '#2b2320', p: '#f08aa8' }
+export const AKITA_W = 15
+export const AKITA_H = 12
+export const akitaPixels = (step: 0 | 1 | 2, wag: boolean): Pixel[] => [
+  ...art([
+    '..R...R',
+    '.RWR.RWR',
+    '.RRRRRRR',
+    '.RkRRRkR',
+    'WWRRRRRW',
+    'kWWWRWWWRRRRRR',
+    '.WWpWWWRRRRRRR',
+    '..WWWWWRRRRRRR',
+    '...WWWWRRRRRRR',
+    '...RWWWWWWWRRR',
+  ], DOG),
+  // the curl of the tail
+  ...art(wag ? ['.WW.', 'WRRW', 'W.RR', '..RR'] : ['..WW', '.WRRW', '.W.RR', '...RR'], DOG).map(p => ({ ...p, c: p.c + 9, r: p.r + 1 })),
+  ...art(step === 1 ? ['..RR..RR..RR.RR', '..WW..WW..WW.WW'] : step === 2 ? ['....RRRR....RR', '....WWWW....WW'] : ['...RR.RR...RR.R', '...WW.WW...WW.W'], DOG).map(p => ({ ...p, r: p.r + 10 })),
+]
+export const POM_W = 11
+export const POM_H = 9
+export const pomPixels = (step: 0 | 1 | 2, wag: boolean): Pixel[] => [
+  ...art([
+    '.P...P',
+    '.PPPPP',
+    'PPPPPPPL',
+    'PkPPPkPLP',
+    'LLLkLLPPPP',
+    'LLLpLLPPPP',
+    '.LLLLLPPPP',
+    '..LLLPPPP',
+  ], DOG),
+  ...art(wag ? ['LL.', 'LPPL', '.PPL', '.PP'] : ['.LL', 'LPPL', 'LPPL', '.PP'], DOG).map(p => ({ ...p, c: p.c + 7, r: p.r + 1 })),
+  ...art(step === 1 ? ['.L...L.L.L'] : step === 2 ? ['...LL...LL'] : ['..L.L..L.L'], DOG).map(p => ({ ...p, r: p.r + 8 })),
+]
 
 // Bedtime: a nightcap whose end droops, and a blanket with stars up to under the mouth
 export const NIGHTCAP: Pixel[] = [px(1, 0, 8, 1, KNIT), px(1, -1, 8, 1, '#7b6bc4'), px(2, -2, 6, 1, '#7b6bc4'), px(1, -3, 4, 1, '#7b6bc4'), px(-1, -2, 3, 1, '#7b6bc4'), px(-2, -1, 2, 2, KNIT)]
@@ -203,6 +255,22 @@ export const BLANKET: Pixel[] = [px(-3, 10, 16, 1, KNIT), px(-3, 11, 16, 7, '#5f
 export const CANDLE = (f: number): Pixel[] => [px(0, 4, 2, 4, CREAM), px(-1, 8, 4, 1, STEEL), px(0, f % 2 ? 1 : 2, 1, f % 2 ? 3 : 2, '#f5a742'), px(1, 2, 1, 2, '#f5d76e')]
 export const SUN = (f: number): Pixel[] => [px(2, 2, 3, 4, '#f5d76e'), px(1, 3, 5, 2, '#f5d76e'), ...(f % 2 ? [px(3, 0, 1, 1, '#f5c14e'), px(3, 7, 1, 1, '#f5c14e'), px(-1, 4, 1, 1, '#f5c14e'), px(7, 4, 1, 1, '#f5c14e')] : [px(0, 1, 1, 1, '#f5c14e'), px(6, 1, 1, 1, '#f5c14e'), px(0, 6, 1, 1, '#f5c14e'), px(6, 6, 1, 1, '#f5c14e')])]
 export const TWINKLE = (f: number): Pixel[] => (f % 2 ? [px(1, 0, 1, 3, '#f5d76e'), px(0, 1, 3, 1, '#f5d76e')] : [px(1, 1, 1, 1, '#f5d76e')])
+
+export const FLASH: Pixel[] = [px(20, 4, 1, 7, '#ffffff'), px(17, 7, 7, 1, '#ffffff'), px(18, 5, 1, 1, '#ffffff'), px(22, 5, 1, 1, '#ffffff'), px(18, 9, 1, 1, '#ffffff'), px(22, 9, 1, 1, '#ffffff')]
+// A flower in a pot, grown in stages (0 just the pot, 3 in bloom); 7 by 11 pixels
+export const FLOWER_W = 7
+export const FLOWER_H = 11
+export const flowerPixels = (stage: number): Pixel[] => [
+  px(1, 8, 5, 1, '#a9563a'), px(2, 9, 3, 2, '#c96f4a'),
+  ...(stage >= 1 ? [px(3, 6, 1, 2, '#6aa86a')] : []),
+  ...(stage >= 2 ? [px(3, 3, 1, 3, '#6aa86a'), px(1, 5, 2, 1, '#6aa86a'), px(4, 4, 2, 1, '#6aa86a')] : []),
+  ...(stage >= 3 ? [px(2, 0, 3, 1, '#f0a6bf'), px(1, 1, 5, 1, '#f0a6bf'), px(2, 2, 3, 1, '#f0a6bf'), px(3, 1, 1, 1, '#f5d76e')] : []),
+]
+export const butterfly = (f: number): Pixel[] => (f % 2 ? [px(0, 0, 2, 2, '#c9a6ee'), px(3, 0, 2, 2, '#c9a6ee'), px(2, 1, 1, 2, K)] : [px(1, 0, 1, 2, '#c9a6ee'), px(3, 0, 1, 2, '#c9a6ee'), px(2, 1, 1, 2, K)])
+const LEAF = ['#d98a3d', '#b8583a', '#e0a93f']
+export const PILE_W = 14
+export const leafPile: Pixel[] = [px(5, 0, 4, 1, LEAF[2] as string), px(3, 1, 7, 1, LEAF[0] as string), px(10, 1, 1, 1, LEAF[1] as string), px(2, 2, 5, 1, LEAF[1] as string), px(7, 2, 5, 1, LEAF[2] as string), px(0, 3, 4, 1, LEAF[0] as string), px(4, 3, 6, 1, LEAF[1] as string), px(10, 3, 4, 1, LEAF[0] as string)]
+export const flyingLeaves = (u: number): Pixel[] => [-6, -3, 2, 7, 11, 14].map((c, i) => px(c, Math.round(14 - 16 * u + 12 * u * u) + (i % 3) * 2, 2, 1, LEAF[i % 3] as string))
 
 export const SPARKS: Pixel[] = [px(-4, 3, 1, 1, '#f5d76e'), px(13, 2, 1, 1, '#f5d76e'), px(-3, 12, 1, 1, '#f5d76e'), px(14, 13, 1, 1, '#f5d76e')]
 export const MOON: Pixel[] = [px(1, 0, 3, 1, '#f5d76e'), px(0, 1, 2, 3, '#f5d76e'), px(1, 4, 3, 1, '#f5d76e')]
@@ -214,10 +282,11 @@ const BLUE = '#5c8ee0'
 const RIB = '#d6e2f2'
 const RED = '#d9534f'
 const RED_D = '#b23a37'
+const RED_HAT = '#d9534f'
 const HAT: Record<Season, Pixel[]> = {
   winter: [],
   spring: [px(0, -2, 2, 2, '#f0a6bf'), px(4, -3, 2, 2, '#f5d76e'), px(8, -2, 2, 2, '#f0a6bf'), px(2, -1, 2, 1, '#6aa86a'), px(6, -1, 2, 1, '#6aa86a'), px(1, 0, 8, 1, '#6aa86a')],
-  summer: [px(3, 5, 3, 2, '#1b1f2a'), px(6, 5, 3, 2, '#1b1f2a'), px(2, 5, 1, 1, '#1b1f2a'), px(9, 5, 1, 1, '#1b1f2a'), px(4, 5, 1, 1, '#6f819f')],
+  summer: [px(2, -3, 6, 1, '#e8c56a'), px(1, -2, 8, 1, '#e8c56a'), px(1, -1, 8, 1, RED_HAT), px(-2, 0, 14, 1, '#e8c56a'), px(0, 1, 10, 1, '#c9a24a')],
   autumn: [px(1, -3, 8, 1, '#d98a3d'), px(-1, -2, 12, 2, DEEP), px(0, 0, 10, 1, '#8a5a30'), px(7, -4, 1, 1, '#8a5a30')],
 }
 export const hatPixels = (s: Season | null | undefined): Pixel[] => (s ? HAT[s] : [])
@@ -314,7 +383,7 @@ export function snowmanPixels(stage: number): Pixel[] {
 
 // ---------- What it does ----------
 
-type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake' | 'work' | 'build' | 'slip' | 'cheer' | 'hatwear' | 'wave' | 'juggle' | 'coffee' | 'stretch' | 'bigcup' | 'cookie' | 'book' | 'cat' | 'nap'
+type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake' | 'work' | 'build' | 'slip' | 'cheer' | 'hatwear' | 'wave' | 'juggle' | 'coffee' | 'stretch' | 'bigcup' | 'cookie' | 'book' | 'nap' | 'dogs' | 'photo' | 'flower' | 'icecream' | 'leaves'
 type Act = { kind: Kind; d?: number; to?: number; speed?: number }
 
 // Columns per second: a stroll and a run
@@ -361,9 +430,19 @@ const PART_EXTRA: Record<Exclude<DayPart, 'night'>, Act[]> = {
   day: [to(0.4), { kind: 'cookie', d: 7 }, to(0.55), { kind: 'bigcup', d: 11 }],
   evening: [to(0.4), { kind: 'book', d: 9 }, to(0.55), { kind: 'bigcup', d: 11 }],
 }
+// What the other three seasons add, as the winter has its snowman, beanie and ice
+const SEASON_EXTRA: Record<Season, Act[]> = {
+  winter: WINTER_EXTRA,
+  spring: [to(0.25), { kind: 'flower', d: 10 }],
+  summer: [to(0.65), { kind: 'icecream', d: 8 }],
+  autumn: [to(0.3), { kind: 'leaves', d: 8 }],
+}
+// The visit of the dogs, with a photo of them, and the photographer at work
+const DOGS: Act = { kind: 'dogs', d: 15 }
+const PHOTO: Act = { kind: 'photo', d: 9 }
 // Night: slow, yawns, a mug of something warm and long naps under a blanket
 const NIGHT: Act[] = [
-  to(0.35), { kind: 'yawn', d: 2.4 }, { kind: 'nap', d: 16 }, { kind: 'wake', d: 1.6 },
+  to(0.45), DOGS, to(0.35), { kind: 'yawn', d: 2.4 }, { kind: 'nap', d: 16 }, { kind: 'wake', d: 1.6 }, to(0.7), PHOTO,
   to(0.6), { kind: 'bigcup', d: 11 }, { kind: 'yawn', d: 2.4 }, { kind: 'nap', d: 18 }, { kind: 'wake', d: 1.6 },
   to(0.45), { kind: 'book', d: 9 }, { kind: 'nap', d: 14 }, to(0.5),
 ]
@@ -371,11 +450,10 @@ const SCRIPTS: Record<Mood, Act[]> = { 0: CALM, 1: TIRED, 2: OVERLOADED }
 function scriptFor(mood: Mood, season: Season | null, part: DayPart): Act[] {
   if (mood !== 0) return SCRIPTS[mood]
   if (part === 'night') return NIGHT
-  // the cat comes after the spilled milk
-  const calm = CALM.flatMap(a => (a.kind === 'spill' ? [a, { kind: 'cat', d: 10 } as Act] : [a]))
-  return [...calm.slice(0, 3), ...PART_EXTRA[part], ...(season === 'winter' ? WINTER_EXTRA : []), ...calm.slice(3)]
+  return [...CALM.slice(0, 3), DOGS, ...PART_EXTRA[part], to(0.6), PHOTO, ...(season ? SEASON_EXTRA[season] : []), ...CALM.slice(3)]
 }
 
+export type Dog = { x: number; dir: 1 | -1; step: 0 | 1 | 2; wag: boolean }
 export type Pose = {
   // Centre of the carton in columns from the region's left edge, and its lift in rows
   x: number
@@ -415,8 +493,13 @@ export type Pose = {
   squash: number
   // The giant mug: its centre column, how far it is out of the pocket (0 to 1) and the steam's frame
   big: { x: number; out: number; f: number } | null
-  // The cat: its centre column, which way it looks, lapping or not
-  cat: { x: number; dir: 1 | -1; lap: boolean; f: number } | null
+  // The dogs: each one's centre column, which way it looks, its step, its tail; the little one hops (rows)
+  dogs: { akita: Dog; pom: Dog & { lift: number } } | null
+  // The camera flashes
+  flash: boolean
+  // The flower it grows (column, stage, the butterfly's frame) and the heap of leaves (column, seconds since it jumped in)
+  flower: { x: number; stage: number; f: number } | null
+  pile: { x: number; fly: number } | null
   // In bed: a nightcap and a blanket. A candle beside it, at its column
   bed: boolean
   candle: { x: number; f: number } | null
@@ -457,7 +540,7 @@ export function buildPlan(columns: number, mood: Mood, season: Season | null = n
         x1 = x + dir * 3.8
       }
       // What stands in front of it needs room: turns round at an edge
-      const reach = a.kind === 'bigcup' ? 6.4 : a.kind === 'cat' ? 5 : a.kind === 'book' ? 4.5 : 0
+      const reach = a.kind === 'bigcup' ? 6.4 : a.kind === 'dogs' ? 8 : a.kind === 'photo' ? 6 : a.kind === 'flower' || a.kind === 'leaves' ? 5.5 : a.kind === 'book' ? 4.5 : 0
       if (reach && (x + dir * reach > columns || x + dir * reach < 0)) dir = (dir * -1) as 1 | -1
       slots.push({ kind: a.kind, t0: t, d, x0: x, x1, dir, speed: 0 })
       if (a.kind === 'build') snow = { x: Math.max(1.5, Math.min(columns - 1.5, x + (x < columns / 2 ? 2.6 : -2.6))), t0: t, d }
@@ -471,7 +554,7 @@ export function buildPlan(columns: number, mood: Mood, season: Season | null = n
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 const hopAt = (u: number, every: number, h: number) => Math.abs(Math.sin((Math.PI * u) / every)) * h
-const NONE = { lying: 0 as const, lean: 0, stars: 0 as const, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, snow: null, ice: null, hat: null, legs: 0 as Legs, arm: 'down' as Arm, rear: 'down' as Arm, item: null, frame: 0, squash: 0, big: null, cat: null, bed: false, candle: null }
+const NONE = { lying: 0 as const, lean: 0, stars: 0 as const, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, snow: null, ice: null, hat: null, legs: 0 as Legs, arm: 'down' as Arm, rear: 'down' as Arm, item: null, frame: 0, squash: 0, big: null, dogs: null, flash: false, flower: null, pile: null, bed: false, candle: null }
 
 // The pose at `time` seconds into the loop (any number: it wraps)
 export function poseAt(plan: Plan, time: number): Pose {
@@ -630,17 +713,54 @@ export function poseAt(plan: Plan, time: number): Pose {
       p.mouth = u > 5.5 && u < 6.6 ? 'smile' : 'flat'
       p.candle = { x: s.x0 + s.dir * 4, f: Math.floor(u / 0.2) }
       break
-    case 'cat': {
-      // a cat trots up, laps the milk while the carton beams, and trots off
-      const near = s.x0 + s.dir * 3.2
-      const far = s.x0 + s.dir * 12
-      const x = u < 3 ? far + (near - far) * (u / 3) : u < 7.4 ? near : near + (far - near) * clamp01((u - 7.4) / 2.6)
-      const lap = u >= 3.2 && u < 6.6
-      // it looks where it goes, and at the carton while it stays
-      p.cat = { x: clamp(x, 1.8, plan.columns - 1.8), dir: (u < 7.4 ? -s.dir : s.dir) as 1 | -1, lap, f: Math.floor(u / 0.25) }
-      p.mouth = u > 2.4 ? 'smile' : 'open'
-      if (lap) p.heart = beat(0.6) ? 0 : 1
-      if (u > 6.6 && u < 8.6) p.arm = beat(0.28) ? 'up' : 'wave'
+    case 'dogs': {
+      // they trot up from both sides, it pats them, takes their picture, shows it, and off they go
+      const come = clamp01(u / 3)
+      const go = clamp01((u - 12) / 3)
+      const walking = u < 3 || u > 12
+      const step = (walking ? (beat(0.22) ? 1 : 2) : 0) as 0 | 1 | 2
+      const place = (side: 1 | -1, near: number, w: number) => {
+        const out = (1 - come + go) * 11
+        // on the right of the carton it looks left (towards it), and the other way; leaving, it turns away
+        const look = (u > 12 ? side : -side) as 1 | -1
+        return { x: clamp(s.x0 + side * (near + out), (w * PX_W) / 2, plan.columns - (w * PX_W) / 2), dir: look, step, wag: Math.floor(u / 0.26) % 2 === 0 }
+      }
+      const hop = u > 3 && u < 6 ? hopAt(u, 0.7, 0.3) : 0
+      p.dogs = { akita: place(s.dir, 5.9, AKITA_W), pom: { ...place((-s.dir) as 1 | -1, 3.8, POM_W), lift: hop } }
+      if (u < 3) { p.mouth = 'open'; p.arm = p.rear = beat(0.3) ? 'up' : 'out' }
+      else if (u < 6) { p.mouth = 'smile'; p.heart = beat(0.55) ? 0 : 1; p.arm = beat(0.3) ? 'low' : 'fwd'; p.rear = beat(0.3) ? 'fwd' : 'low' }
+      else if (u < 12) Object.assign(p, photoPose(u - 6))
+      else { p.mouth = 'smile'; p.arm = beat(0.28) ? 'up' : 'wave' }
+      break
+    }
+    case 'photo':
+      // the photographer: aims, three shots with a flash, the picture comes out
+      Object.assign(p, photoPose(u < 3 ? u : u < 4.5 ? u - 1.5 : u - 3))
+      break
+    case 'flower': {
+      p.flower = { x: s.x0 + s.dir * 4.4, stage: u < 1.5 ? 0 : u < 3.2 ? 1 : u < 4.8 ? 2 : 3, f: Math.floor(u / 0.26) }
+      if (u < 5.6) { p.item = 'can'; p.arm = 'fwd'; p.frame = Math.floor(u / 0.3) }
+      else { p.mouth = 'smile'; p.heart = beat(0.6) ? 0 : 1; p.arm = p.rear = u < 7 ? 'out' : 'down' }
+      break
+    }
+    case 'icecream': {
+      const lick = (u > 1.4 && u < 2.4) || (u > 3.6 && u < 4.6) || (u > 5.8 && u < 6.6)
+      p.item = 'icecream'
+      p.frame = Math.floor(u / 0.5)
+      p.arm = lick ? 'mouth' : 'fwd'
+      p.mouth = lick ? 'open' : 'smile'
+      if (lick) p.eyes = 'closed'
+      if (u > 6.8) p.heart = beat(0.55) ? 0 : 1
+      break
+    }
+    case 'leaves': {
+      // a heap of leaves in front of it: a run-up, a jump into it, leaves everywhere
+      const heap = s.x0 + s.dir * 3.6
+      p.pile = { x: heap, fly: u > 2.4 && u < 3.8 ? (u - 2.4) / 1.4 : 0 }
+      if (u < 1.6) { p.mouth = 'smile'; p.arm = p.rear = beat(0.3) ? 'out' : 'up' }
+      else if (u < 2.4) { const k = (u - 1.6) / 0.8; p.x = s.x0 + (heap - s.x0) * k; p.lift = Math.sin(Math.PI * k) * 0.45; p.arm = p.rear = 'up'; p.legs = 3; p.mouth = 'open' }
+      else if (u < 6.4) { p.x = heap; p.arm = p.rear = beat(0.4) ? 'up' : 'out'; p.mouth = 'smile' }
+      else { const k = (u - 6.4) / 1.6; p.x = heap + (s.x0 - heap) * k; p.legs = beat(0.25) ? 1 : 2; p.mouth = 'smile' }
       break
     }
     case 'nap':
@@ -712,6 +832,15 @@ function hatWearPose(u: number): Partial<Pose> {
   return { hat: { fly }, mouth: 'smile' }
 }
 
+// The camera up beside its face, a flash at three moments, then the print held up with a heart
+function photoPose(u: number): Partial<Pose> {
+  if (u < 3.6) {
+    const flash = [1.2, 2.1, 3].some(at => u >= at && u < at + 0.26)
+    return { item: 'camera', arm: 'fwd', rear: 'low', flash, mouth: flash ? 'open' : 'smile', heart: -1, lift: 0 }
+  }
+  return { item: 'photo', arm: 'fwd', rear: 'out', flash: false, mouth: 'smile', heart: Math.floor(u / 0.55) % 2 === 0 ? 0 : -1, lift: 0 }
+}
+
 // On the ice: a few steps, a long slide with the arms of a windmill (a bang), a fall on its back, stars, and up again
 function slipPose(s: Slot, u: number): Partial<Pose> {
   const ice = { x0: Math.min(s.x0, s.x1) + 0.4, x1: Math.max(s.x0, s.x1) + 1.2 }
@@ -733,7 +862,7 @@ export const REACTION_S: Record<Reaction, number> = { fall: 3.0, startle: 1.2, d
 
 // A reaction laid over the pose it was in (`base`): tips over and lies dizzy, or jumps with a bang, or dances
 export function reactionPose(kind: Reaction, u: number, base: Pose): Pose {
-  const p: Pose = { ...base, drops: [], zs: 0, heart: -1, bang: false, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, lying: 0, lean: 0, stars: 0, legs: 0, arm: 'up', rear: 'up', item: null, squash: 0, big: null, cat: null, bed: false, candle: null }
+  const p: Pose = { ...base, drops: [], zs: 0, heart: -1, bang: false, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, lying: 0, lean: 0, stars: 0, legs: 0, arm: 'up', rear: 'up', item: null, squash: 0, big: null, dogs: null, flash: false, flower: null, pile: null, bed: false, candle: null }
   if (kind === 'startle') {
     p.lift = hopAt(u, 0.6, 0.45)
     p.bang = true
@@ -783,7 +912,7 @@ export function oopsPose(u: number, base: Pose): Pose {
 export function squeezePose(u: number, base: Pose): Pose {
   const squash = u < 0.5 ? u / 0.5 : u < 1.4 ? 1 : clamp01(1 - (u - 1.4) / 0.25)
   const free = u >= 1.65
-  return { ...base, squash, big: null, cat: null, bed: false, candle: null, laptop: -1, laptopFly: 0, laptopOpen: 0, item: null, hat: null, lying: 0, lean: 0, drops: [], zs: 0, heart: -1, bang: false,
+  return { ...base, squash, big: null, dogs: null, flash: false, flower: null, pile: null, bed: false, candle: null, laptop: -1, laptopFly: 0, laptopOpen: 0, item: null, hat: null, lying: 0, lean: 0, drops: [], zs: 0, heart: -1, bang: false,
     eyes: free ? 'open' : 'closed', mouth: free ? 'smile' : 'open', arm: free ? 'up' : 'out', rear: free ? 'up' : 'out', legs: free ? 0 : 3,
     lift: free ? hopAt(u - 1.65, 0.6, 0.3) : 0 }
 }

@@ -1,7 +1,7 @@
 // One frame of the milk carton as a list of coloured rectangles (in cells of the region). Pure apart from the small memory
 // in `Ctl` (when the turn began, the last click): no engine, no `$`. `carton.tsx` turns the list into boxes.
 
-import { BANG, BIG_H, BIG_W, BLANKET, BODY, CANDLE, CAT_H, CAT_W, NIGHTCAP, SUN, TWINKLE, bigMug, catPixels, dayPart, steam, CHILL, DROP, HEAD_HAT, HEART, HAT_ROWS, LAPTOP_H, LAPTOP_W, MASCOT_ROWS, MOON, OOPS_S, PX_H, PX_W, REACTION_S, SNOW_H, SNOW_W, SPARKS, SPRITE_H, SPRITE_W, SQUEEZE_S, STARS, SWEAT, TIE, ZEE, armPixels, bobble, buildPlan, eyesPixels, hatPixels, itemPixels, laptopPixels, legPixels, mouthPixels, oopsPose, poseAt, reactionPose, scarfPixels, snowmanPixels, squeezePose, stowPose, workPose } from './mascot'
+import { BANG, BIG_H, BIG_W, BLANKET, BODY, AKITA_H, AKITA_W, CANDLE, FLASH, FLOWER_H, FLOWER_W, PILE_W, POM_H, POM_W, akitaPixels, butterfly, flowerPixels, flyingLeaves, leafPile, pomPixels, NIGHTCAP, SUN, TWINKLE, bigMug, dayPart, steam, CHILL, DROP, HEAD_HAT, HEART, HAT_ROWS, LAPTOP_H, LAPTOP_W, MASCOT_ROWS, MOON, OOPS_S, PX_H, PX_W, REACTION_S, SNOW_H, SNOW_W, SPARKS, SPRITE_H, SPRITE_W, SQUEEZE_S, STARS, SWEAT, TIE, ZEE, armPixels, bobble, buildPlan, eyesPixels, hatPixels, itemPixels, laptopPixels, legPixels, mouthPixels, oopsPose, poseAt, reactionPose, scarfPixels, snowmanPixels, squeezePose, stowPose, workPose } from './mascot'
 import type { DayPart, Doing, Mood, Pixel, Plan, Pose, Reaction } from './mascot'
 import type { Season } from './season'
 
@@ -84,7 +84,7 @@ function poseNow(c: Ctl, props: Props, columns: number, now: number, still: bool
   const scriptT = ((c.workStart ?? now) - c.t0 - c.paused) / 1000
   let pose = poseAt(plan, still ? 0 : scriptT)
   if (still) return { pose, part }
-  const calm = { drops: [], zs: 0, heart: -1 as const, bang: false, stars: 0 as const, lying: 0 as const, lean: 0, squash: 0, big: null, cat: null, bed: false, candle: null }
+  const calm = { drops: [], zs: 0, heart: -1 as const, bang: false, stars: 0 as const, lying: 0 as const, lean: 0, squash: 0, big: null, dogs: null, flash: false, flower: null, pile: null, bed: false, candle: null }
   if (c.workStart !== null) {
     const u = (now - c.workStart) / 1000
     const wanted = props.doing ?? null
@@ -249,11 +249,31 @@ export function scene(c: Ctl, props: Props, now: number, still = false): Rect[] 
     at(bigMug, left, top, scale)
     if (g >= 1) at(steam(pose.big.f), left, top)
   }
-  if (pose.cat) {
-    const cat = catPixels(pose.cat.f, pose.cat.lap)
-    // the puddle it came for
-    box(pose.x + pose.dir * 1.6 - 0.6, rows - PX_H, 1.5, PX_H, '#f7f9fc')
-    at(pose.cat.dir === -1 ? cat : cat.map(p => ({ ...p, c: CAT_W - p.c - p.w })), pose.cat.x - (CAT_W * PX_W) / 2, rows - CAT_H * PX_H)
+  // drawn looking left: mirrored when it looks right
+  const face = (list: Pixel[], w: number, dir: 1 | -1) => (dir === -1 ? list : list.map(p => ({ ...p, c: w - p.c - p.w })))
+  if (pose.dogs) {
+    const { akita, pom } = pose.dogs
+    at(face(akitaPixels(akita.step, akita.wag), AKITA_W, akita.dir), akita.x - (AKITA_W * PX_W) / 2, rows - AKITA_H * PX_H)
+    at(face(pomPixels(pom.step, pom.wag), POM_W, pom.dir), pom.x - (POM_W * PX_W) / 2, rows - pom.lift - POM_H * PX_H)
+  }
+  if (pose.flash) put(FLASH)
+  if (pose.flower) {
+    const f = pose.flower
+    at(flowerPixels(f.stage), f.x - (FLOWER_W * PX_W) / 2, rows - FLOWER_H * PX_H)
+    if (f.stage >= 3) at(butterfly(f.f), f.x + Math.sin(f.f / 3) * 1.4 - 0.7, rows - (FLOWER_H + 6) * PX_H + Math.cos(f.f / 2) * 0.25)
+  }
+  if (pose.pile) {
+    at(leafPile, pose.pile.x - (PILE_W * PX_W) / 2, rows - 4 * PX_H)
+    if (pose.pile.fly > 0) at(flyingLeaves(pose.pile.fly), pose.pile.x - (8 * PX_W) / 2, rows - 16 * PX_H)
+  }
+  // A little snow of its own in winter: a few flakes that drift down around it
+  if (props.season === 'winter' && !still) {
+    const tick = Math.floor(now / 260)
+    for (let i = 0; i < 9; i++) {
+      const y = ((tick + i * 11) % 30) * PX_H
+      const x = pose.x + ((i * 37) % 19) - 9 + (Math.floor((tick + i) / 3) % 2) * PX_W
+      if (x >= 0 && x < columns - PX_W) box(x, y, PX_W, PX_H, i % 3 ? '#dbe9ff' : '#ffffff')
+    }
   }
   const side = pose.dir
   const rightX = pose.x + side * (half + 0.1)

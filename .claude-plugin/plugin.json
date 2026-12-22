@@ -1,6 +1,6 @@
 {
   "name": "tview",
-  "version": "0.66.0-beta.8",
+  "version": "0.66.0-beta.9",
   "description": "A small band above the prompt with your limits and this chat's numbers. It shows: the 5-hour and weekly limits, time to the 5-hour reset, context size, ≈ what the next request takes of the 5-hour limit, messages and images, running agents, how long the cache stays warm (snowflake), and the last turn's cache reads, cache writes, requests and output. You can press: the 5-hour limit to refresh the limits; the weekly limit for /usage, drawn as a card with bars; the context icon for a side pane with prices, limits and agents; the two lines for short answers (next message, every message, off); another chat's icon to open that chat while its cache is warm. Commands: /tview for statistics, /tview renew for a subscription renewal reminder, /tview season for the seasonal drawing, /tview help for everything else.",
   "types": "./types/index.d.ts",
   "author": {
