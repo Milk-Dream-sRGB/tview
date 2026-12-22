@@ -433,8 +433,8 @@ async function statCommand($: EngineInterface, args: string) {
     }
     const m = parseMascotMode(await $.store.get('mascot')) ?? 'on'
     return say(
-      `Пакет молока над панелью: ${m === 'on' ? 'включён' : m === 'quiet' ? 'включён, но без кликов' : 'выключен'}. Он гуляет по всей ширине, работает за ноутбуком, пока идёт ответ, мёрзнет, когда остывает кэш, потеет у предела лимита, ведёт за собой маленьких помощников по числу агентов, одевается по сезону, на клик падает. Сменить: /tview mascot on | quiet | off`,
-      `The milk carton above the band: ${m}. It walks the whole width, works at a laptop while an answer runs, shivers as the cache cools, sweats near the limit, leads small helpers for the running agents, dresses for the season and falls over when clicked. Change: /tview mascot on | quiet | off`,
+      `Пакет молока над панелью: ${m === 'on' ? 'включён' : m === 'quiet' ? 'включён, но без кликов' : 'выключен'}. Он гуляет по всей ширине, работает за ноутбуком, пока идёт ответ, мёрзнет, когда остывает кэш, потеет у предела лимита, ведёт за собой маленьких помощников по числу агентов, одевается по сезону, живёт по времени суток (утром солнце и огромная кружка, днём печенье, вечером книга при свече, ночью колпак и одеяло), угощает котика, на клик падает. Сменить: /tview mascot on | quiet | off`,
+      `The milk carton above the band: ${m}. It walks the whole width, works at a laptop while an answer runs, shivers as the cache cools, sweats near the limit, leads small helpers for the running agents, dresses for the season, follows the time of day (a sun and a giant mug in the morning, a cookie by day, a book by candlelight in the evening, a nightcap and a blanket at night), treats a cat, and falls over when clicked. Change: /tview mascot on | quiet | off`,
     )
   }
   if (word === 'debug') return debugReport($)

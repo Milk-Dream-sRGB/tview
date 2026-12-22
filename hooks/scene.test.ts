@@ -9,6 +9,9 @@ const DAY = new Date(2026, 11, 22, 14, 0, 0).getTime()
 const NIGHT = new Date(2026, 11, 22, 1, 0, 0).getTime()
 const has = (list: Rect[], color: string) => list.some(r => r.color === color)
 const HAMMER = '#a5744a'
+const FUR = '#e59a55'
+const BLANKET_C = '#5f6fb5'
+const SUN_C = '#f5c14e'
 const BANG = '#e8715f'
 const ZEE = '#8aa0c0'
 const MOON = '#f5d76e'
@@ -53,6 +56,34 @@ test('scene: after a long quiet it dozes, sooner at night and under a moon', () 
   const night = newCtl(NIGHT)
   const list = scene(night, P, NIGHT + NIGHT_DOZE_MS + 1500)
   expect(has(list, ZEE) && has(list, MOON)).toBe(true)
+})
+
+test('scene: each part of the day has its own things, and all stay inside the region', () => {
+  const run = (from: number) => {
+    const c = newCtl(from)
+    const seen = new Set<string>()
+    const bad: string[] = []
+    for (let t = 0; t < 200_000; t += 250) {
+      // someone is about, so it does not doze off
+      c.busyAt = from + t
+      for (const r of scene(c, P, from + t)) {
+        seen.add(r.color)
+        if (r.top < -0.05 || r.top + r.height > 4.05) bad.push(`${r.color} top ${r.top} at ${t}`)
+      }
+    }
+    expect(bad.slice(0, 5)).toEqual([])
+    return seen
+  }
+  const morning = run(new Date(2026, 11, 22, 8, 0, 0).getTime())
+  expect(morning.has(SUN_C) && morning.has(FUR)).toBe(true)
+  const day = run(DAY)
+  expect(day.has(SUN_C)).toBe(false)
+  expect(day.has('#d9a05b')).toBe(true)
+  const evening = run(new Date(2026, 11, 22, 20, 0, 0).getTime())
+  expect(evening.has('#8a3f5c')).toBe(true)
+  const night = run(NIGHT)
+  expect(night.has(BLANKET_C) && night.has(MOON)).toBe(true)
+  expect(night.has(FUR)).toBe(false)
 })
 
 test('scene: merging joins neighbours of one colour and keeps the order of what overlaps', () => {

@@ -67,6 +67,7 @@ const ORANGE = '#d97757'
 const DEEP = '#b8583a'
 const CREAM = '#f5f1e8'
 const CREAM_SHADE = '#e3dccb'
+const KNIT = '#f4f7fb'
 
 // The sprite as runs of one colour per row
 export const BODY: Pixel[] = SPRITE.flatMap((line, r) => {
@@ -130,7 +131,7 @@ export const armPixels = (front: Arm, rear: Arm): Pixel[] => [
   ...ARM[front].map(([c, r, w, h, col]) => px(c, r, w, h, col)),
 ]
 
-export type Item = 'glass' | 'hammer' | 'spyglass' | 'mug' | 'spark'
+export type Item = 'glass' | 'hammer' | 'spyglass' | 'mug' | 'spark' | 'cookie' | 'book'
 const WOOD = '#a5744a'
 const STEEL = '#aab4c4'
 const GLASS_C = '#bfe3f7'
@@ -149,10 +150,60 @@ export const itemPixels = (item: Item, f: number, arm: Arm): Pixel[] => {
     const steam = arm === 'mouth' ? [] : f % 2 ? [px(left + 1, top - 3, 1, 1, KNIT), px(left + 2, top - 2, 1, 1, KNIT)] : [px(left + 2, top - 3, 1, 1, KNIT), px(left + 1, top - 2, 1, 1, KNIT)]
     return [px(left, top, 3, 3, ORANGE), px(left, top, 3, 1, DEEP), px(left + 3, top + 1, 1, 1, ORANGE), ...steam]
   }
+  if (item === 'cookie') {
+    // bitten twice: `f` is how much is gone (0, 1, 2), then only crumbs
+    if (f >= 3) return [px(12, 13, 1, 1, COOKIE), px(14, 15, 1, 1, COOKIE), px(11, 16, 1, 1, COOKIE)]
+    const [c, r] = arm === 'mouth' ? [6, 6] : [12, 7]
+    const rows: [number, number, number][] = [[1, 0, 3], [0, 1, 5], [0, 2, 5], [0, 3, 5], [1, 4, 3]]
+    return [...rows.map(([dx, dy, w]) => px(c + dx + (dy < 3 ? f : 0), r + dy, Math.max(1, w - (dy < 3 ? f : 0)), 1, COOKIE)), px(c + 2, r + 3, 1, 1, CHOCO), px(c + 3, r + 1, 1, 1, CHOCO)]
+  }
+  if (item === 'book') return [px(10, 8, 4, 5, '#8a3f5c'), px(14, 8, 4, 5, '#8a3f5c'), px(11, 9, 3, 3, CREAM), px(14, 9, 3, 3, CREAM), px(13, 8, 1, 5, DEEP), ...(f % 2 ? [px(14, 6, 1, 3, CREAM_SHADE)] : [])]
   // Claude's spark, tossed from hand to hand
   const [c, r] = [[12, 3], [10, -2], [4, -4], [-2, -2], [-4, 3], [-2, -2], [4, -4], [10, -2]][f % 8] as [number, number]
   return [px(c + 1, r - 1, 1, 3, ORANGE), px(c, r, 3, 1, ORANGE)]
 }
+const COOKIE = '#d9a05b'
+const CHOCO = '#6b4226'
+
+// The giant mug, bigger than the carton's lower half: a handle, coffee at the rim, a little heart on it. 16 by 13 pixels
+export const BIG_W = 16
+export const BIG_H = 13
+export const bigMug: Pixel[] = [
+  px(1, 0, 12, 1, CREAM), px(2, 1, 10, 1, CHOCO), px(1, 1, 1, 1, CREAM), px(12, 1, 1, 1, CREAM),
+  px(1, 2, 12, 10, ORANGE), px(2, 12, 10, 1, DEEP), px(1, 11, 12, 1, DEEP),
+  px(13, 3, 3, 1, ORANGE), px(15, 4, 1, 4, ORANGE), px(13, 8, 3, 1, ORANGE),
+  px(4, 5, 2, 1, CREAM), px(8, 5, 2, 1, CREAM), px(3, 6, 8, 1, CREAM), px(4, 7, 6, 1, CREAM), px(5, 8, 4, 1, CREAM), px(6, 9, 2, 1, CREAM),
+]
+// Three curls of steam that drift up; rows above the mug's rim are negative
+export const steam = (f: number): Pixel[] =>
+  [3, 7, 10].flatMap((c, i) => [0, 1, 2].map(k => {
+    const h = (f + i * 2 + k * 3) % 9
+    return px(c + (Math.floor((h + i) / 2) % 2), -2 - h, 1, 2, h > 5 ? '#8aa0c0' : KNIT)
+  }))
+
+// A small ginger cat that comes for the spilled milk, looking left; 11 by 8 pixels. Head up or down to lap, the tail sways
+const FUR = '#e59a55'
+const FUR_D = '#b86f33'
+export const CAT_W = 11
+export const CAT_H = 8
+export const catPixels = (f: number, lap: boolean): Pixel[] => {
+  const d = lap ? 2 : 0
+  return [
+    px(0, d, 1, 2, FUR_D), px(3, d, 1, 2, FUR_D), px(0, 1 + d, 4, 3, FUR), px(1, 2 + d, 1, 1, K),
+    ...(lap && f % 2 ? [px(0, 6, 1, 1, '#f08aa8')] : []),
+    px(3, 4, 6, 3, FUR), px(5, 4, 1, 1, FUR_D), px(7, 4, 1, 1, FUR_D),
+    px(3, 7, 1, 1, FUR_D), px(5, 7, 1, 1, FUR_D), px(8, 7, 1, 1, FUR_D),
+    px(9, 4, 1, 1, FUR), px(10, f % 2 ? 1 : 2, 1, 3, FUR),
+  ]
+}
+
+// Bedtime: a nightcap whose end droops, and a blanket with stars up to under the mouth
+export const NIGHTCAP: Pixel[] = [px(1, 0, 8, 1, KNIT), px(1, -1, 8, 1, '#7b6bc4'), px(2, -2, 6, 1, '#7b6bc4'), px(1, -3, 4, 1, '#7b6bc4'), px(-1, -2, 3, 1, '#7b6bc4'), px(-2, -1, 2, 2, KNIT)]
+export const BLANKET: Pixel[] = [px(-3, 10, 16, 1, KNIT), px(-3, 11, 16, 7, '#5f6fb5'), px(-1, 13, 1, 1, '#f5d76e'), px(5, 15, 1, 1, '#f5d76e'), px(10, 12, 1, 1, '#f5d76e')]
+export const CANDLE = (f: number): Pixel[] => [px(0, 4, 2, 4, CREAM), px(-1, 8, 4, 1, STEEL), px(0, f % 2 ? 1 : 2, 1, f % 2 ? 3 : 2, '#f5a742'), px(1, 2, 1, 2, '#f5d76e')]
+export const SUN = (f: number): Pixel[] => [px(2, 2, 3, 4, '#f5d76e'), px(1, 3, 5, 2, '#f5d76e'), ...(f % 2 ? [px(3, 0, 1, 1, '#f5c14e'), px(3, 7, 1, 1, '#f5c14e'), px(-1, 4, 1, 1, '#f5c14e'), px(7, 4, 1, 1, '#f5c14e')] : [px(0, 1, 1, 1, '#f5c14e'), px(6, 1, 1, 1, '#f5c14e'), px(0, 6, 1, 1, '#f5c14e'), px(6, 6, 1, 1, '#f5c14e')])]
+export const TWINKLE = (f: number): Pixel[] => (f % 2 ? [px(1, 0, 1, 3, '#f5d76e'), px(0, 1, 3, 1, '#f5d76e')] : [px(1, 1, 1, 1, '#f5d76e')])
+
 export const SPARKS: Pixel[] = [px(-4, 3, 1, 1, '#f5d76e'), px(13, 2, 1, 1, '#f5d76e'), px(-3, 12, 1, 1, '#f5d76e'), px(14, 13, 1, 1, '#f5d76e')]
 export const MOON: Pixel[] = [px(1, 0, 3, 1, '#f5d76e'), px(0, 1, 2, 3, '#f5d76e'), px(1, 4, 3, 1, '#f5d76e')]
 
@@ -160,7 +211,6 @@ export const MOON: Pixel[] = [px(1, 0, 3, 1, '#f5d76e'), px(0, 1, 2, 3, '#f5d76e
 // carton of milk); it has a wide red scarf with MILK on it, below the mouth, and a knitted beanie of its own colours that
 // it takes out of a pocket and puts on (the 'hatwear' act)
 const BLUE = '#5c8ee0'
-const KNIT = '#f4f7fb'
 const RIB = '#d6e2f2'
 const RED = '#d9534f'
 const RED_D = '#b23a37'
@@ -264,7 +314,7 @@ export function snowmanPixels(stage: number): Pixel[] {
 
 // ---------- What it does ----------
 
-type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake' | 'work' | 'build' | 'slip' | 'cheer' | 'hatwear' | 'wave' | 'juggle' | 'coffee' | 'stretch'
+type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake' | 'work' | 'build' | 'slip' | 'cheer' | 'hatwear' | 'wave' | 'juggle' | 'coffee' | 'stretch' | 'bigcup' | 'cookie' | 'book' | 'cat' | 'nap'
 type Act = { kind: Kind; d?: number; to?: number; speed?: number }
 
 // Columns per second: a stroll and a run
@@ -300,8 +350,31 @@ const OVERLOADED: Act[] = [
 ]
 // Winter adds a snowman to build and a patch of ice to slip on, after the third act of the calm script
 const WINTER_EXTRA: Act[] = [{ kind: 'walk', to: 0.2, speed: STROLL }, { kind: 'build', d: 9.5 }, { kind: 'walk', to: 0.45, speed: STROLL }, { kind: 'hatwear', d: 9 }, { kind: 'walk', to: 0.7, speed: STROLL }, { kind: 'slip', d: 4.4 }]
+// The time of day, by the person's own clock
+export type DayPart = 'morning' | 'day' | 'evening' | 'night'
+export const dayPart = (hour: number): DayPart => (hour >= 23 || hour < 6 ? 'night' : hour < 11 ? 'morning' : hour < 18 ? 'day' : 'evening')
+// What each part of the day adds near the start of the calm loop: the giant mug in the morning, a cookie by day, a book by
+// candlelight in the evening
+const to = (at: number): Act => ({ kind: 'walk', to: at, speed: STROLL })
+const PART_EXTRA: Record<Exclude<DayPart, 'night'>, Act[]> = {
+  morning: [to(0.4), { kind: 'stretch', d: 2.4 }, { kind: 'bigcup', d: 11 }],
+  day: [to(0.4), { kind: 'cookie', d: 7 }, to(0.55), { kind: 'bigcup', d: 11 }],
+  evening: [to(0.4), { kind: 'book', d: 9 }, to(0.55), { kind: 'bigcup', d: 11 }],
+}
+// Night: slow, yawns, a mug of something warm and long naps under a blanket
+const NIGHT: Act[] = [
+  to(0.35), { kind: 'yawn', d: 2.4 }, { kind: 'nap', d: 16 }, { kind: 'wake', d: 1.6 },
+  to(0.6), { kind: 'bigcup', d: 11 }, { kind: 'yawn', d: 2.4 }, { kind: 'nap', d: 18 }, { kind: 'wake', d: 1.6 },
+  to(0.45), { kind: 'book', d: 9 }, { kind: 'nap', d: 14 }, to(0.5),
+]
 const SCRIPTS: Record<Mood, Act[]> = { 0: CALM, 1: TIRED, 2: OVERLOADED }
-const scriptFor = (mood: Mood, season: Season | null): Act[] => (mood === 0 && season === 'winter' ? [...CALM.slice(0, 3), ...WINTER_EXTRA, ...CALM.slice(3)] : SCRIPTS[mood])
+function scriptFor(mood: Mood, season: Season | null, part: DayPart): Act[] {
+  if (mood !== 0) return SCRIPTS[mood]
+  if (part === 'night') return NIGHT
+  // the cat comes after the spilled milk
+  const calm = CALM.flatMap(a => (a.kind === 'spill' ? [a, { kind: 'cat', d: 10 } as Act] : [a]))
+  return [...calm.slice(0, 3), ...PART_EXTRA[part], ...(season === 'winter' ? WINTER_EXTRA : []), ...calm.slice(3)]
+}
 
 export type Pose = {
   // Centre of the carton in columns from the region's left edge, and its lift in rows
@@ -340,6 +413,13 @@ export type Pose = {
   item: Item | null
   frame: number
   squash: number
+  // The giant mug: its centre column, how far it is out of the pocket (0 to 1) and the steam's frame
+  big: { x: number; out: number; f: number } | null
+  // The cat: its centre column, which way it looks, lapping or not
+  cat: { x: number; dir: 1 | -1; lap: boolean; f: number } | null
+  // In bed: a nightcap and a blanket. A candle beside it, at its column
+  bed: boolean
+  candle: { x: number; f: number } | null
 }
 
 type Slot = { kind: Kind; t0: number; d: number; x0: number; x1: number; dir: 1 | -1; speed: number }
@@ -349,7 +429,7 @@ const STEP = 0.62
 const HALF = (SPRITE_W * PX_W) / 2 // half of the carton's width in columns
 
 // The timeline for a region `columns` wide: where it is and what it does at every second of one loop
-export function buildPlan(columns: number, mood: Mood, season: Season | null = null): Plan {
+export function buildPlan(columns: number, mood: Mood, season: Season | null = null, part: DayPart = 'day'): Plan {
   const lo = HALF + 1
   const hi = Math.max(lo + 1, columns - HALF - 1)
   const xAt = (fr: number) => lo + (hi - lo) * fr
@@ -358,7 +438,7 @@ export function buildPlan(columns: number, mood: Mood, season: Season | null = n
   let t = 0
   let x = xAt(0.5)
   let dir: 1 | -1 = 1
-  for (const a of scriptFor(mood, season)) {
+  for (const a of scriptFor(mood, season, part)) {
     if (a.kind === 'walk') {
       const x1 = xAt(a.to as number)
       if (Math.abs(x1 - x) < 0.2) continue
@@ -376,6 +456,9 @@ export function buildPlan(columns: number, mood: Mood, season: Season | null = n
         if (x + dir * 3.8 > hi || x + dir * 3.8 < lo) dir = (dir * -1) as 1 | -1
         x1 = x + dir * 3.8
       }
+      // What stands in front of it needs room: turns round at an edge
+      const reach = a.kind === 'bigcup' ? 6.4 : a.kind === 'cat' ? 5 : a.kind === 'book' ? 4.5 : 0
+      if (reach && (x + dir * reach > columns || x + dir * reach < 0)) dir = (dir * -1) as 1 | -1
       slots.push({ kind: a.kind, t0: t, d, x0: x, x1, dir, speed: 0 })
       if (a.kind === 'build') snow = { x: Math.max(1.5, Math.min(columns - 1.5, x + (x < columns / 2 ? 2.6 : -2.6))), t0: t, d }
       t += d
@@ -386,8 +469,9 @@ export function buildPlan(columns: number, mood: Mood, season: Season | null = n
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 const hopAt = (u: number, every: number, h: number) => Math.abs(Math.sin((Math.PI * u) / every)) * h
-const NONE = { lying: 0 as const, lean: 0, stars: 0 as const, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, snow: null, ice: null, hat: null, legs: 0 as Legs, arm: 'down' as Arm, rear: 'down' as Arm, item: null, frame: 0, squash: 0 }
+const NONE = { lying: 0 as const, lean: 0, stars: 0 as const, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, snow: null, ice: null, hat: null, legs: 0 as Legs, arm: 'down' as Arm, rear: 'down' as Arm, item: null, frame: 0, squash: 0, big: null, cat: null, bed: false, candle: null }
 
 // The pose at `time` seconds into the loop (any number: it wraps)
 export function poseAt(plan: Plan, time: number): Pose {
@@ -517,6 +601,54 @@ export function poseAt(plan: Plan, time: number): Pose {
       if (u > 4.8) p.mouth = 'smile'
       break
     }
+    case 'bigcup': {
+      // out of the pocket and down it goes, huge; rubs its hands, leans in for two long sips, and back it goes
+      const out = u < 1 ? u : u > s.d - 1 ? clamp01(s.d - u) : 1
+      const sip = (u > 3.4 && u < 5) || (u > 6.6 && u < 8.2)
+      p.big = { x: s.x0 + s.dir * (HALF + 0.5 + (BIG_W * PX_W) / 2), out, f: Math.floor(u / 0.25) }
+      if (sip) { p.lean = 3; p.eyes = 'closed'; p.arm = 'fwd'; p.rear = 'down' }
+      else if (u > 1.2 && u < 3.4) { p.arm = beat(0.2) ? 'fwd' : 'low'; p.mouth = 'open' }
+      else if (u > 5 && u < s.d - 1) { p.mouth = 'smile'; p.heart = beat(0.55) ? 0 : 1 }
+      else p.arm = 'fwd'
+      break
+    }
+    case 'cookie': {
+      // holds it up, two bites, chews happily, shakes the crumbs off
+      const bite = u < 1.6 ? 0 : u < 3.2 ? 1 : u < 4.8 ? 2 : 3
+      const biting = (u > 1.1 && u < 1.6) || (u > 2.7 && u < 3.2) || (u > 4.3 && u < 4.8)
+      p.item = 'cookie'
+      p.frame = bite
+      p.arm = biting ? 'mouth' : bite >= 3 ? 'down' : 'fwd'
+      p.mouth = biting ? 'open' : bite ? (beat(0.25) ? 'smile' : 'flat') : 'smile'
+      if (u > 4.8) { p.eyes = 'closed'; p.mouth = 'smile'; p.heart = beat(0.55) ? 0 : 1 }
+      break
+    }
+    case 'book':
+      p.item = 'book'
+      p.frame = u % 2.6 > 2.3 ? 1 : 0
+      p.arm = 'low'
+      p.mouth = u > 5.5 && u < 6.6 ? 'smile' : 'flat'
+      p.candle = { x: s.x0 + s.dir * 4, f: Math.floor(u / 0.2) }
+      break
+    case 'cat': {
+      // a cat trots up, laps the milk while the carton beams, and trots off
+      const near = s.x0 + s.dir * 3.2
+      const far = s.x0 + s.dir * 12
+      const x = u < 3 ? far + (near - far) * (u / 3) : u < 7.4 ? near : near + (far - near) * clamp01((u - 7.4) / 2.6)
+      const lap = u >= 3.2 && u < 6.6
+      // it looks where it goes, and at the carton while it stays
+      p.cat = { x: clamp(x, 1.8, plan.columns - 1.8), dir: (u < 7.4 ? -s.dir : s.dir) as 1 | -1, lap, f: Math.floor(u / 0.25) }
+      p.mouth = u > 2.4 ? 'smile' : 'open'
+      if (lap) p.heart = beat(0.6) ? 0 : 1
+      if (u > 6.6 && u < 8.6) p.arm = beat(0.28) ? 'up' : 'wave'
+      break
+    }
+    case 'nap':
+      p.bed = true
+      p.eyes = 'closed'
+      p.zs = Math.min(3, Math.floor((u % 2.4) / 0.6))
+      p.candle = { x: s.x0 - s.dir * 3.6, f: Math.floor(u / 0.3) }
+      break
     case 'stretch':
       p.arm = p.rear = u < 1.8 ? 'up' : 'down'
       p.eyes = u < 1.8 ? 'closed' : 'open'
@@ -601,7 +733,7 @@ export const REACTION_S: Record<Reaction, number> = { fall: 3.0, startle: 1.2, d
 
 // A reaction laid over the pose it was in (`base`): tips over and lies dizzy, or jumps with a bang, or dances
 export function reactionPose(kind: Reaction, u: number, base: Pose): Pose {
-  const p: Pose = { ...base, drops: [], zs: 0, heart: -1, bang: false, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, lying: 0, lean: 0, stars: 0, legs: 0, arm: 'up', rear: 'up', item: null, squash: 0 }
+  const p: Pose = { ...base, drops: [], zs: 0, heart: -1, bang: false, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, lying: 0, lean: 0, stars: 0, legs: 0, arm: 'up', rear: 'up', item: null, squash: 0, big: null, cat: null, bed: false, candle: null }
   if (kind === 'startle') {
     p.lift = hopAt(u, 0.6, 0.45)
     p.bang = true
@@ -651,7 +783,7 @@ export function oopsPose(u: number, base: Pose): Pose {
 export function squeezePose(u: number, base: Pose): Pose {
   const squash = u < 0.5 ? u / 0.5 : u < 1.4 ? 1 : clamp01(1 - (u - 1.4) / 0.25)
   const free = u >= 1.65
-  return { ...base, squash, laptop: -1, laptopFly: 0, laptopOpen: 0, item: null, hat: null, lying: 0, lean: 0, drops: [], zs: 0, heart: -1, bang: false,
+  return { ...base, squash, big: null, cat: null, bed: false, candle: null, laptop: -1, laptopFly: 0, laptopOpen: 0, item: null, hat: null, lying: 0, lean: 0, drops: [], zs: 0, heart: -1, bang: false,
     eyes: free ? 'open' : 'closed', mouth: free ? 'smile' : 'open', arm: free ? 'up' : 'out', rear: free ? 'up' : 'out', legs: free ? 0 : 3,
     lift: free ? hopAt(u - 1.65, 0.6, 0.3) : 0 }
 }

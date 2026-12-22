@@ -1,8 +1,8 @@
 // One frame of the milk carton as a list of coloured rectangles (in cells of the region). Pure apart from the small memory
 // in `Ctl` (when the turn began, the last click): no engine, no `$`. `carton.tsx` turns the list into boxes.
 
-import { BANG, BODY, CHILL, DROP, HEAD_HAT, HEART, HAT_ROWS, LAPTOP_H, LAPTOP_W, MASCOT_ROWS, MOON, OOPS_S, PX_H, PX_W, REACTION_S, SNOW_H, SNOW_W, SPARKS, SPRITE_H, SPRITE_W, SQUEEZE_S, STARS, SWEAT, TIE, ZEE, armPixels, bobble, buildPlan, eyesPixels, hatPixels, itemPixels, laptopPixels, legPixels, mouthPixels, oopsPose, poseAt, reactionPose, scarfPixels, snowmanPixels, squeezePose, stowPose, workPose } from './mascot'
-import type { Doing, Mood, Pixel, Plan, Pose, Reaction } from './mascot'
+import { BANG, BIG_H, BIG_W, BLANKET, BODY, CANDLE, CAT_H, CAT_W, NIGHTCAP, SUN, TWINKLE, bigMug, catPixels, dayPart, steam, CHILL, DROP, HEAD_HAT, HEART, HAT_ROWS, LAPTOP_H, LAPTOP_W, MASCOT_ROWS, MOON, OOPS_S, PX_H, PX_W, REACTION_S, SNOW_H, SNOW_W, SPARKS, SPRITE_H, SPRITE_W, SQUEEZE_S, STARS, SWEAT, TIE, ZEE, armPixels, bobble, buildPlan, eyesPixels, hatPixels, itemPixels, laptopPixels, legPixels, mouthPixels, oopsPose, poseAt, reactionPose, scarfPixels, snowmanPixels, squeezePose, stowPose, workPose } from './mascot'
+import type { DayPart, Doing, Mood, Pixel, Plan, Pose, Reaction } from './mascot'
 import type { Season } from './season'
 
 export type Props = { columns: number; mood: Mood; season: Season | null; working: boolean; chill: boolean; hot: boolean; agents: number; clicks: boolean; doing?: Doing; oops?: number; squeezes?: number }
@@ -38,14 +38,13 @@ const GEAR_MS = 4000
 // It dozes off after this long with nothing to do; sooner at night
 export const DOZE_MS = 10 * 60_000
 export const NIGHT_DOZE_MS = 2 * 60_000
-export const isNight = (hour: number) => hour >= 23 || hour < 6
 
 const plans = new Map<string, Plan>()
-const planFor = (columns: number, mood: Mood, season: Season | null) => {
-  const key = `${columns}:${mood}:${season ?? ''}`
+const planFor = (columns: number, mood: Mood, season: Season | null, part: DayPart) => {
+  const key = `${columns}:${mood}:${season ?? ''}:${part}`
   let p = plans.get(key)
   if (!p) {
-    p = buildPlan(columns, mood, season)
+    p = buildPlan(columns, mood, season, part)
     plans.set(key, p)
     if (plans.size > 8) plans.delete(plans.keys().next().value as string)
   }
@@ -63,7 +62,7 @@ function gearPose(gear: Exclude<Doing, null>, u: number): Partial<Pose> {
   return { ...rest, item: 'spyglass', arm: 'mouth', mouth: 'smile' }
 }
 
-function poseNow(c: Ctl, props: Props, columns: number, now: number, still: boolean): { pose: Pose; night: boolean } {
+function poseNow(c: Ctl, props: Props, columns: number, now: number, still: boolean): { pose: Pose; part: DayPart } {
   // A turn running: the script stands still and it works; when the turn ends it cheers
   if (props.working && c.workStart === null) c.workStart = now
   if (!props.working && c.workStart !== null) {
@@ -79,12 +78,13 @@ function poseNow(c: Ctl, props: Props, columns: number, now: number, still: bool
   if (c.squeezeSeen !== null && squeezed > c.squeezeSeen) c.squeezeAt = c.busyAt = now
   c.squeezeSeen = squeezed
 
-  const plan = planFor(columns, props.mood, props.season)
+  const part = dayPart(new Date(now).getHours())
+  const night = part === 'night'
+  const plan = planFor(columns, props.mood, props.season, part)
   const scriptT = ((c.workStart ?? now) - c.t0 - c.paused) / 1000
   let pose = poseAt(plan, still ? 0 : scriptT)
-  if (still) return { pose, night: false }
-  const night = isNight(new Date(now).getHours())
-  const calm = { drops: [], zs: 0, heart: -1 as const, bang: false, stars: 0 as const, lying: 0 as const, lean: 0, squash: 0 }
+  if (still) return { pose, part }
+  const calm = { drops: [], zs: 0, heart: -1 as const, bang: false, stars: 0 as const, lying: 0 as const, lean: 0, squash: 0, big: null, cat: null, bed: false, candle: null }
   if (c.workStart !== null) {
     const u = (now - c.workStart) / 1000
     const wanted = props.doing ?? null
@@ -104,7 +104,7 @@ function poseNow(c: Ctl, props: Props, columns: number, now: number, still: bool
     } else if (now - c.busyAt > (night ? NIGHT_DOZE_MS : DOZE_MS)) {
       // Nobody has asked for anything for long: it dozes where it stands
       const u = (now - c.busyAt) / 1000
-      pose = { ...pose, ...calm, x: poseAt(plan, (c.busyAt - c.t0 - c.paused) / 1000).x, lift: 0, hat: null, item: null, ice: null, legs: 0, arm: 'down', rear: 'down', eyes: 'closed', mouth: 'flat', zs: Math.min(3, Math.floor((u % 2.4) / 0.6)) }
+      pose = { ...pose, ...calm, x: poseAt(plan, (c.busyAt - c.t0 - c.paused) / 1000).x, lift: 0, hat: null, item: null, ice: null, legs: 0, arm: 'down', rear: 'down', bed: night, eyes: 'closed', mouth: 'flat', zs: Math.min(3, Math.floor((u % 2.4) / 0.6)) }
     }
   }
   if (c.oopsAt && now - c.oopsAt < OOPS_S * 1000) pose = oopsPose((now - c.oopsAt) / 1000, pose)
@@ -116,7 +116,7 @@ function poseNow(c: Ctl, props: Props, columns: number, now: number, still: bool
   }
   if (props.chill) pose = { ...pose, shiver: true, x: pose.x + Math.sin(now / 45) * 0.06 }
   if (props.hot) pose = { ...pose, sweat: true }
-  return { pose, night }
+  return { pose, part }
 }
 
 const round = (v: number) => Math.round(v * 1000) / 1000
@@ -149,7 +149,7 @@ export function merge(list: readonly Rect[]): Rect[] {
 export function scene(c: Ctl, props: Props, now: number, still = false): Rect[] {
   const columns = Math.max(8, Math.round(props.columns))
   const rows = MASCOT_ROWS
-  const { pose, night } = poseNow(c, props, columns, now, still)
+  const { pose, part } = poseNow(c, props, columns, now, still)
 
   const lying = pose.lying
   const left0 = lying ? pose.x - (SPRITE_H * PX_W) / 2 : pose.x - half
@@ -191,8 +191,17 @@ export function scene(c: Ctl, props: Props, now: number, still = false): Rect[] 
     for (const p of list) box(left + p.c * PX_W * scale, top + p.r * PX_H * scale, p.w * PX_W * scale, p.h * PX_H * scale, p.color)
   }
 
-  // Under it: the moon far up, the ice and the snowman
-  if (night) at(MOON, columns - 3, 0.1)
+  // Far up in the corner: the sun of the morning, the first star of the evening, the moon and stars at night
+  const blink = still ? 0 : Math.floor(now / 900)
+  if (part === 'morning') at(SUN(blink), columns - 3, 0.1)
+  if (part === 'evening') at(TWINKLE(blink), columns - 2, 0.3)
+  if (part === 'night') {
+    at(MOON, columns - 3, 0.1)
+    at(TWINKLE(blink), columns - 6, 0.6)
+    at(TWINKLE(blink + 1), columns - 9, 0.1)
+  }
+  // Under it: the candle, the ice and the snowman
+  if (pose.candle) at(CANDLE(pose.candle.f), Math.max(0.4, Math.min(columns - 1, pose.candle.x)), rows - 9 * PX_H)
   if (pose.ice) box(pose.ice.x0, rows - PX_H * 1.3, pose.ice.x1 - pose.ice.x0, PX_H * 1.3, '#bfe3f7')
   if (pose.snow && pose.snow.stage > 0) at(snowmanPixels(pose.snow.stage), pose.snow.x - (SNOW_W * PX_W) / 2, rows - SNOW_H * PX_H)
   // Behind it, small cartons that follow: one for each running subagent
@@ -210,8 +219,9 @@ export function scene(c: Ctl, props: Props, now: number, still = false): Rect[] 
   put(mouthPixels(pose.mouth))
   put(scarfPixels(props.season))
   if (pose.laptopOpen > 0.5) put(TIE)
-  put(hatPixels(props.season))
-  put(armPixels(pose.arm, pose.rear))
+  put(pose.bed ? NIGHTCAP : hatPixels(props.season))
+  if (pose.bed) put(BLANKET)
+  else put(armPixels(pose.arm, pose.rear))
   if (pose.item && !lying) put(itemPixels(pose.item, pose.frame, pose.arm))
   if (pose.squash === 0 && c.squeezeAt && now - c.squeezeAt < SQUEEZE_S * 1000 && !still) put(SPARKS)
   if (pose.shiver && !lying) put(CHILL)
@@ -229,6 +239,21 @@ export function scene(c: Ctl, props: Props, now: number, still = false): Rect[] 
       const cy = startY + (endY - startY) * f - Math.sin(Math.PI * f) * 0.7
       at([...HEAD_HAT, ...bobble(f < 0.5)], cx - (SPRITE_W * PX_W * scale) / 2, cy, scale)
     }
+  }
+  if (pose.big && pose.big.out > 0) {
+    const g = pose.big.out
+    const scale = 0.3 + 0.7 * g
+    const cx = pose.x + (pose.big.x - pose.x) * g
+    const top = rows - BIG_H * PX_H * scale - Math.sin(Math.PI * g) * 0.5
+    const left = cx - (BIG_W * PX_W * scale) / 2
+    at(bigMug, left, top, scale)
+    if (g >= 1) at(steam(pose.big.f), left, top)
+  }
+  if (pose.cat) {
+    const cat = catPixels(pose.cat.f, pose.cat.lap)
+    // the puddle it came for
+    box(pose.x + pose.dir * 1.6 - 0.6, rows - PX_H, 1.5, PX_H, '#f7f9fc')
+    at(pose.cat.dir === -1 ? cat : cat.map(p => ({ ...p, c: CAT_W - p.c - p.w })), pose.cat.x - (CAT_W * PX_W) / 2, rows - CAT_H * PX_H)
   }
   const side = pose.dir
   const rightX = pose.x + side * (half + 0.1)
