@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { BODY, GLASSES, HEAD_HAT, HAT_ROWS, HEART, LAPTOP_H, LAPTOP_W, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SPRITE_H, SPRITE_W, TIE, buildPlan, hatPixels, laptopPixels, moodOf, parseMascotMode, poseAt, reactionPose, scarfPixels, snowmanPixels, stowPose, workPose } from './mascot'
+import { BODY, HEAD_HAT, HAT_ROWS, HEART, LAPTOP_H, LAPTOP_W, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SPRITE_H, SPRITE_W, TIE, buildPlan, hatPixels, laptopPixels, moodOf, parseMascotMode, poseAt, reactionPose, scarfPixels, snowmanPixels, stowPose, workPose } from './mascot'
 import type { Mood, Pixel } from './mascot'
 import type { Season } from './season'
 
@@ -145,7 +145,7 @@ test('mascot: a click tips it over, lying dizzy, then it gets up; or startles; o
 
 test('mascot: the drawing is a set of well formed pixels in Claude\'s colours, a hat for every season', () => {
   expect(BODY.length).toBeGreaterThan(20)
-  wellFormed([...BODY, ...HEART, ...GLASSES, ...TIE])
+  wellFormed([...BODY, ...HEART, ...TIE])
   for (const f of [0, 1, 2]) wellFormed(laptopPixels(f))
   wellFormed(laptopPixels(0, 0))
   // the lid grows with `open`, and its back (an orange mark) faces us only when it is up

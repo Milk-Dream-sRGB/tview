@@ -8,7 +8,7 @@ import { DAY_MS, applyMessage, applyTurn, dateKey, digest, digestText, emptyChat
 import type { ChatRec, Dataset, DayChat, WinRec } from './stats'
 import { activeSeason, parseSeasonMode } from './season'
 import type { SeasonMode } from './season'
-import { MASCOT_MIN_COLUMNS, MASCOT_ROWS, moodOf, parseMascotMode } from './mascot'
+import { MASCOT_MIN_COLUMNS, MASCOT_ROWS, moodOf, parseMascotMode, toolKind } from './mascot'
 import type { MascotMode } from './mascot'
 import { helpText } from './help'
 import { plural } from './words'
@@ -57,6 +57,10 @@ const mascotMode = atom({ plugin: 'tview', key: 'mascotMode' } as const, 'on')
 const CARTON_MARGIN = 8
 // The width of the band, which is the panel's: the carton walks no further than it
 const bodyCols = atom({ plugin: 'tview', key: 'bodyCols' } as const, 0)
+// What the carton reacts to: the kind of tool the chat's own turn runs, and how many tools failed and compactions ran
+const doing = atom({ plugin: 'tview', key: 'doing' } as const, null)
+const oops = atom({ plugin: 'tview', key: 'oops' } as const, 0)
+const squeezes = atom({ plugin: 'tview', key: 'squeezes' } as const, 0)
 const CARTON_SHIFT = 0
 const cache = atom({ plugin: 'tview', key: 'cache' } as const, null)
 const PANE = 'tview'
@@ -530,6 +534,7 @@ export const register: Register = on => {
     // window is counted again once the transcript has been replaced.
     const recount = () => seedContext($, false).then(() => guarded($, 'stats', () => persist($))).catch(() => undefined)
     void update($, ctx, () => null).catch(() => undefined)
+    void update($, squeezes, n => n + 1).catch(() => undefined)
     // The engine's count of what a cold request writes is of the old window too; it comes back with the next response
     void update($, cache, c => (c ? { ...c, recache: undefined } : c)).catch(() => undefined)
     for (const ms of [2_000, 8_000, 25_000]) $.clock.after(ms, () => void recount())
@@ -543,6 +548,17 @@ export const register: Register = on => {
     if (e.agentId) await update($, agents, ids => withId(ids, e.agentId as string)).catch(() => undefined)
     return next(e)
     // If the hook itself fails, the turn goes on as it was
+  }).catch((_$, e, next) => next(e))
+
+  // For the carton only: what kind of tool runs now (a magnifier, a hammer, a spyglass, else the laptop) and whether one
+  // failed. Nothing of the call is read or changed.
+  on('tool.call', async ($, e, next) => {
+    if (e.agentId) return next(e)
+    const kind = toolKind(e.tool)
+    if ((await read($, doing).catch(() => null)) !== kind) await update($, doing, () => kind).catch(() => undefined)
+    const r = await next(e)
+    if (r.isError) await update($, oops, n => n + 1).catch(() => undefined)
+    return r
   }).catch((_$, e, next) => next(e))
 
   // Requests of a turn: each step is one request to the model, and the turn's token numbers are summed over
@@ -573,7 +589,10 @@ export const register: Register = on => {
       await update($, now, () => t)
     }
     if (e.agentId) await update($, agents, ids => ids.filter(id => id !== e.agentId))
-    else await guarded($, 'stats', () => persist($))
+    else {
+      await update($, doing, () => null).catch(() => undefined)
+      await guarded($, 'stats', () => persist($))
+    }
     const overKey = `${e.agentId ?? ''}:${e.turnId}`
     const over = overOf.get(overKey) ?? 0
     overOf.delete(overKey)
@@ -697,11 +716,14 @@ export const register: Register = on => {
     const chill = left !== null && left > 0 && left < 5 * 60_000
     const hot = f !== null && f.percent >= 90
     const running = (await read($, agents)).length
+    const tool = await read($, doing)
+    const failed = await read($, oops)
+    const squeezed = await read($, squeezes)
     const own = await next(e)
     const cell = (
       <Box width={0} height={1}>
         <Box position="absolute" anchor="above" bottom={0} left={-columns - CARTON_SHIFT} width={columns} height={MASCOT_ROWS}>
-          <Client key="carton" module="./carton.tsx" props={{ columns, mood: moodOf(c?.tokens), season, working: e.props.isWorking, chill, hot, agents: running, clicks: mode === 'on' }} width={columns} height={MASCOT_ROWS} />
+          <Client key="carton" module="./carton.tsx" props={{ columns, mood: moodOf(c?.tokens), season, working: e.props.isWorking, chill, hot, agents: running, clicks: mode === 'on', doing: tool, oops: failed, squeezes: squeezed }} width={columns} height={MASCOT_ROWS} />
         </Box>
       </Box>
     )

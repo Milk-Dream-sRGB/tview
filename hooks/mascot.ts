@@ -11,6 +11,11 @@ export type MascotMode = 'on' | 'quiet' | 'off'
 export const parseMascotMode = (w: unknown): MascotMode | null => (w === 'on' || w === 'quiet' || w === 'off' ? w : null)
 
 // The chat's context decides the mood: calm, tired from 200k tokens, overloaded from 400k (the band's own orange and red)
+// What kind of tool runs, for what the carton holds; anything else is work at the laptop
+export type Doing = 'read' | 'run' | 'web' | null
+export const toolKind = (tool: string): Doing =>
+  /^(Read|Grep|Glob|LS)$/.test(tool) ? 'read' : /^(Bash|PowerShell)$/.test(tool) ? 'run' : /^(WebFetch|WebSearch)$|Browser|chrome/.test(tool) ? 'web' : null
+
 export type Mood = 0 | 1 | 2
 export const TIRED_FROM = 200_000
 export const OVERLOADED_FROM = 400_000
@@ -37,10 +42,10 @@ export const SPRITE = [
   'obbbbbbbbo',
   'oWWWWWWWWo',
   'oooooooooo',
-  '.oo....oo.',
 ]
 export const SPRITE_W = 10
-export const SPRITE_H = SPRITE.length
+// the body and two rows of legs under it
+export const SPRITE_H = SPRITE.length + 2
 
 // A pixel is 0.3 of a cell wide and 0.133 of a row tall (a cell is about 8 by 18 px, a pixel of the drawing 2.4 px; it was 2 px,
 // the user wanted the carton a little bigger)
@@ -92,6 +97,65 @@ const MOUTH: Record<Mouth, Pixel[]> = {
 export const eyesPixels = (e: Eyes) => EYES[e]
 export const mouthPixels = (m: Mouth) => MOUTH[m]
 
+// ---------- Arms, legs and what it holds ----------
+
+const LIMB = '#8fa0bf'
+const HAND = '#f7f9fc'
+const FOOT = '#6f819f'
+// 0 standing, 1 the back foot up, 2 the front foot up, 3 both legs out (in the air or on its back)
+export type Legs = 0 | 1 | 2 | 3
+export const legPixels = (l: Legs): Pixel[] => {
+  if (l === 3) return [px(1, 16, 2, 1, LIMB), px(7, 16, 2, 1, LIMB), px(0, 17, 2, 1, FOOT), px(8, 17, 2, 1, FOOT)]
+  const leg = (c: number, up: boolean) => (up ? [px(c, 16, 3, 1, FOOT)] : [px(c, 16, 2, 1, LIMB), px(c, 17, 3, 1, FOOT)])
+  return [...leg(l === 1 ? 1 : 2, l === 1), ...leg(l === 2 ? 7 : 6, l === 2)]
+}
+
+// Where a hand is: hanging, swung forward or back, out to the side, up, up and further (the other half of a wave), reaching
+// forward, reaching forward and lower, at the mouth
+export type Arm = 'down' | 'swing' | 'back' | 'out' | 'up' | 'wave' | 'fwd' | 'low' | 'mouth'
+// The front arm (the side it faces), from the shoulder at column 10; the other one is its mirror
+const ARM: Record<Arm, [number, number, number, number, string][]> = {
+  down: [[10, 9, 2, 1, LIMB], [11, 10, 2, 2, LIMB], [11, 12, 2, 2, HAND]],
+  swing: [[10, 9, 2, 1, LIMB], [11, 10, 2, 1, LIMB], [12, 11, 2, 2, HAND]],
+  back: [[10, 9, 1, 3, LIMB], [9, 12, 2, 2, HAND]],
+  out: [[10, 10, 3, 2, LIMB], [13, 9, 2, 3, HAND]],
+  up: [[10, 9, 2, 1, LIMB], [11, 7, 2, 2, LIMB], [12, 4, 2, 3, HAND]],
+  wave: [[10, 9, 2, 1, LIMB], [11, 8, 3, 1, LIMB], [13, 5, 2, 3, HAND]],
+  fwd: [[10, 10, 2, 2, LIMB], [12, 9, 2, 3, HAND]],
+  low: [[10, 11, 2, 2, LIMB], [12, 12, 2, 2, HAND]],
+  mouth: [[10, 10, 2, 2, LIMB], [9, 9, 2, 1, LIMB], [7, 8, 2, 2, HAND]],
+}
+export const armPixels = (front: Arm, rear: Arm): Pixel[] => [
+  ...ARM[rear].map(([c, r, w, h, col]) => px(SPRITE_W - c - w, r, w, h, col)),
+  ...ARM[front].map(([c, r, w, h, col]) => px(c, r, w, h, col)),
+]
+
+export type Item = 'glass' | 'hammer' | 'spyglass' | 'mug' | 'spark'
+const WOOD = '#a5744a'
+const STEEL = '#aab4c4'
+const GLASS_C = '#bfe3f7'
+// What is in its front hand (or flying over its head, the spark), in the sprite's own grid; `f` is the frame
+export const itemPixels = (item: Item, f: number, arm: Arm): Pixel[] => {
+  if (item === 'glass') return [px(13, 5, 3, 1, STEEL), px(12, 6, 1, 3, STEEL), px(16, 6, 1, 3, STEEL), px(13, 6, 3, 3, GLASS_C), px(13, 9, 3, 1, STEEL), px(13, 6, 1, 1, KNIT)]
+  if (item === 'hammer') {
+    return arm === 'up'
+      ? [px(12, 2, 1, 3, WOOD), px(11, 0, 3, 2, STEEL)]
+      : [px(14, 11, 2, 1, WOOD), px(16, 10, 2, 3, STEEL), ...(f % 2 ? [px(18, 9, 1, 1, '#f5d76e'), px(19, 12, 1, 1, '#f5d76e'), px(17, 14, 1, 1, '#f5d76e')] : [])]
+  }
+  if (item === 'spyglass') return [px(8, 5, 3, 2, WOOD), px(11, 4, 3, 3, BLUE), px(14, 3, 2, 5, STEEL)]
+  if (item === 'mug') {
+    const top = arm === 'mouth' ? 7 : 8
+    const left = arm === 'mouth' ? 6 : 12
+    const steam = arm === 'mouth' ? [] : f % 2 ? [px(left + 1, top - 3, 1, 1, KNIT), px(left + 2, top - 2, 1, 1, KNIT)] : [px(left + 2, top - 3, 1, 1, KNIT), px(left + 1, top - 2, 1, 1, KNIT)]
+    return [px(left, top, 3, 3, ORANGE), px(left, top, 3, 1, DEEP), px(left + 3, top + 1, 1, 1, ORANGE), ...steam]
+  }
+  // Claude's spark, tossed from hand to hand
+  const [c, r] = [[12, 3], [10, -2], [4, -4], [-2, -2], [-4, 3], [-2, -2], [4, -4], [10, -2]][f % 8] as [number, number]
+  return [px(c + 1, r - 1, 1, 3, ORANGE), px(c, r, 3, 1, ORANGE)]
+}
+export const SPARKS: Pixel[] = [px(-4, 3, 1, 1, '#f5d76e'), px(13, 2, 1, 1, '#f5d76e'), px(-3, 12, 1, 1, '#f5d76e'), px(14, 13, 1, 1, '#f5d76e')]
+export const MOON: Pixel[] = [px(1, 0, 3, 1, '#f5d76e'), px(0, 1, 2, 3, '#f5d76e'), px(1, 4, 3, 1, '#f5d76e')]
+
 // What it wears in each season (rows above the sprite are negative). Winter: no hat on the head (it hid that this is a
 // carton of milk); it has a wide red scarf with MILK on it, below the mouth, and a knitted beanie of its own colours that
 // it takes out of a pocket and puts on (the 'hatwear' act)
@@ -108,22 +172,21 @@ const HAT: Record<Season, Pixel[]> = {
 }
 export const hatPixels = (s: Season | null | undefined): Pixel[] => (s ? HAT[s] : [])
 
-// The scarf: a band across the body, 14 pixels wide (two more than the carton), rows 9 to 13, and a tail on the left
-export const SCARF: Pixel[] = [px(-2, 9, 14, 1, RED_D), px(-2, 10, 14, 3, RED), px(-2, 13, 14, 1, RED_D), px(-2, 14, 3, 2, RED), px(-2, 16, 3, 1, RED_D)]
+// The scarf: a band across the body, 12 pixels wide (two more than the carton), rows 9 to 13, and a tail on the left
+export const SCARF: Pixel[] = [px(-1, 9, 12, 1, RED_D), px(-1, 10, 12, 3, RED), px(-1, 13, 12, 1, RED_D), px(-1, 14, 3, 2, RED), px(-1, 16, 3, 1, RED_D)]
 export const scarfPixels = (s: Season | null | undefined): Pixel[] => (s === 'winter' ? SCARF : [])
 
 // The beanie it keeps in its pocket, in its own colours (white and blue like its label): it takes it out, throws it up and puts
 // it ON its head (the 'hatwear' act), wears it for a while, and takes it off again. Rows above the sprite are negative.
+const KNIT_BLUE = '#8fb8ff'
 export const HEAD_HAT: Pixel[] = [
-  px(4, -5, 2, 2, KNIT),
-  px(3, -4, 4, 1, BLUE), px(2, -3, 6, 1, BLUE), px(1, -2, 8, 1, KNIT), px(0, -1, 10, 1, BLUE),
-  px(0, 0, 10, 2, KNIT), px(1, 0, 1, 2, RIB), px(3, 0, 1, 2, RIB), px(5, 0, 1, 2, RIB), px(7, 0, 1, 2, RIB), px(9, 0, 1, 2, RIB),
+  px(3, -4, 4, 1, BLUE), px(2, -3, 6, 1, BLUE), px(1, -2, 8, 1, BLUE), px(1, -1, 9, 1, KNIT),
+  px(3, -4, 1, 1, KNIT_BLUE), px(5, -3, 1, 1, KNIT_BLUE), px(2, -2, 1, 1, KNIT_BLUE), px(7, -2, 1, 1, KNIT_BLUE),
+  px(0, 0, 10, 2, BLUE), px(1, 0, 1, 2, KNIT_BLUE), px(3, 0, 1, 2, KNIT_BLUE), px(5, 0, 1, 2, KNIT_BLUE), px(7, 0, 1, 2, KNIT_BLUE), px(9, 0, 1, 2, KNIT_BLUE),
 ]
-// The businesslike things: glasses on the eyes and a tie
-export const GLASSES: Pixel[] = [
-  px(3, 4, 3, 1, K), px(3, 7, 3, 1, K), px(3, 5, 1, 2, K), px(5, 5, 1, 2, K),
-  px(6, 4, 3, 1, K), px(6, 7, 3, 1, K), px(6, 5, 1, 2, K), px(8, 5, 1, 2, K),
-]
+// The bobble stands up while it is still and flops down on a hop
+export const bobble = (flop: boolean): Pixel[] => (flop ? [px(0, -4, 3, 2, KNIT)] : [px(2, -5, 2, 2, KNIT)])
+// The businesslike thing: a tie (glasses were dropped: at this size they blotted out its face)
 export const TIE: Pixel[] = [px(4, 9, 2, 1, DEEP), px(4, 10, 2, 4, ORANGE)]
 
 export const HEART: Pixel[] = [[1, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]].map(([c, r]) => px(c as number, r as number, 1, 1, '#f08aa8'))
@@ -201,7 +264,7 @@ export function snowmanPixels(stage: number): Pixel[] {
 
 // ---------- What it does ----------
 
-type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake' | 'work' | 'build' | 'slip' | 'cheer' | 'hatwear'
+type Kind = 'walk' | 'look' | 'hop' | 'dance' | 'sleep' | 'wake' | 'spill' | 'peek' | 'yawn' | 'shake' | 'work' | 'build' | 'slip' | 'cheer' | 'hatwear' | 'wave' | 'juggle' | 'coffee' | 'stretch'
 type Act = { kind: Kind; d?: number; to?: number; speed?: number }
 
 // Columns per second: a stroll and a run
@@ -211,11 +274,13 @@ const RUN = 8
 // Calm: a stroll with a look around, hops, a dance, a sleep, a spill of milk, and a spell of work at the laptop
 const CALM: Act[] = [
   { kind: 'walk', to: 0.3, speed: STROLL }, { kind: 'look', d: 3.6 }, { kind: 'hop', d: 2.4 },
+  { kind: 'wave', d: 2.8 }, { kind: 'walk', to: 0.45, speed: STROLL }, { kind: 'juggle', d: 5.2 },
   { kind: 'walk', to: 0.62, speed: STROLL }, { kind: 'spill', d: 4.2 },
   { kind: 'walk', to: 0.92, speed: RUN }, { kind: 'dance', d: 4.4 },
   { kind: 'walk', to: 0.74, speed: STROLL }, { kind: 'sleep', d: 9 }, { kind: 'wake', d: 1.6 },
   { kind: 'walk', to: 0.04, speed: RUN }, { kind: 'peek', d: 3 },
   { kind: 'walk', to: 0.3, speed: STROLL }, { kind: 'work', d: 9 }, { kind: 'cheer', d: 2.2 },
+  { kind: 'walk', to: 0.6, speed: STROLL }, { kind: 'coffee', d: 6.4 }, { kind: 'stretch', d: 2.4 },
   { kind: 'walk', to: 0.5, speed: STROLL }, { kind: 'look', d: 3.6 },
 ]
 // Tired (200k and more): slow, yawns, sweats, dozes more
@@ -268,6 +333,13 @@ export type Pose = {
   ice: { x0: number; x1: number } | null
   // Its beanie: how far it has flown from the pocket to its head (0 pocket, 1 on the head, worn)
   hat: { fly: number } | null
+  // Legs, the front and the back arm, what it holds (with its frame), and how squashed it is (0 to 1)
+  legs: Legs
+  arm: Arm
+  rear: Arm
+  item: Item | null
+  frame: number
+  squash: number
 }
 
 type Slot = { kind: Kind; t0: number; d: number; x0: number; x1: number; dir: 1 | -1; speed: number }
@@ -315,7 +387,7 @@ export function buildPlan(columns: number, mood: Mood, season: Season | null = n
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 const hopAt = (u: number, every: number, h: number) => Math.abs(Math.sin((Math.PI * u) / every)) * h
-const NONE = { lying: 0 as const, lean: 0, stars: 0 as const, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, snow: null, ice: null, hat: null }
+const NONE = { lying: 0 as const, lean: 0, stars: 0 as const, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, snow: null, ice: null, hat: null, legs: 0 as Legs, arm: 'down' as Arm, rear: 'down' as Arm, item: null, frame: 0, squash: 0 }
 
 // The pose at `time` seconds into the loop (any number: it wraps)
 export function poseAt(plan: Plan, time: number): Pose {
@@ -328,6 +400,10 @@ export function poseAt(plan: Plan, time: number): Pose {
       const run = s.speed > 6
       p.x = s.x0 + (s.x1 - s.x0) * clamp01(u / s.d)
       p.lift = hopAt(u, run ? 0.34 : STEP, run ? 0.24 : 0.11)
+      const stride = Math.floor(u / (run ? 0.17 : STEP / 2)) % 4
+      p.legs = stride === 0 ? 1 : stride === 2 ? 2 : 0
+      p.arm = stride === 0 ? 'back' : stride === 2 ? 'swing' : 'down'
+      p.rear = stride === 0 ? 'swing' : stride === 2 ? 'back' : 'down'
       if (plan.mood === 1) p.eyes = 'blink'
       break
     }
@@ -391,6 +467,62 @@ export function poseAt(plan: Plan, time: number): Pose {
       Object.assign(p, hatWearPose(u))
       break
   }
+  const beat = (every: number) => Math.floor(u / every) % 2 === 0
+  switch (s.kind) {
+    case 'hop':
+    case 'cheer':
+      p.arm = p.rear = beat(0.4) ? 'up' : 'out'
+      p.legs = p.lift > 0.15 ? 3 : 0
+      break
+    case 'dance':
+      p.arm = beat(0.55) ? 'up' : 'out'
+      p.rear = beat(0.55) ? 'out' : 'up'
+      p.legs = beat(0.55) ? 1 : 2
+      break
+    case 'wake':
+      p.arm = p.rear = 'up'
+      break
+    case 'spill':
+      p.arm = p.rear = p.drops.length ? 'out' : 'down'
+      break
+    case 'yawn':
+      p.arm = 'mouth'
+      break
+    case 'shake':
+      p.arm = beat(0.15) ? 'up' : 'out'
+      p.rear = beat(0.15) ? 'out' : 'up'
+      break
+    case 'build':
+      if (u < 6) { p.arm = beat(0.35) ? 'fwd' : 'low'; p.rear = 'down' }
+      else p.arm = p.rear = 'up'
+      break
+    case 'wave':
+      p.arm = beat(0.28) ? 'up' : 'wave'
+      p.mouth = 'smile'
+      break
+    case 'juggle':
+      p.item = 'spark'
+      p.frame = Math.floor(u / 0.17)
+      p.arm = beat(0.68) ? 'fwd' : 'out'
+      p.rear = beat(0.68) ? 'out' : 'fwd'
+      p.mouth = 'smile'
+      break
+    case 'coffee': {
+      // holds the mug, sips twice, sighs happily
+      const sip = (u > 1.6 && u < 2.8) || (u > 3.8 && u < 4.8)
+      p.item = 'mug'
+      p.arm = sip ? 'mouth' : 'fwd'
+      p.frame = Math.floor(u / 0.5)
+      if (sip) p.eyes = 'closed'
+      if (u > 4.8) p.mouth = 'smile'
+      break
+    }
+    case 'stretch':
+      p.arm = p.rear = u < 1.8 ? 'up' : 'down'
+      p.eyes = u < 1.8 ? 'closed' : 'open'
+      p.lift = u < 1.8 ? 0.06 : 0
+      break
+  }
   if (plan.snow && t >= plan.snow.t0) {
     const q = t - plan.snow.t0
     // The stages come as it works; it stands from the end of the loop's act to the start of the next loop
@@ -414,6 +546,10 @@ export function workPose(u: number, hurry = false, d: number | null = null): Par
   const beat = hurry ? 0.14 : 0.3
   const typing = open >= 1
   return {
+    arm: typing ? (Math.floor(u / beat) % 2 ? 'fwd' : 'low') : fly > 0 ? 'fwd' : 'down',
+    rear: 'down',
+    legs: 0,
+    item: null,
     laptop: fly > 0 ? (typing ? Math.floor(u / beat) % 3 : 0) : -1,
     laptopFly: fly,
     laptopOpen: open,
@@ -435,6 +571,9 @@ export function stowPose(s: number): Partial<Pose> {
 // takes it off and it flies back into the pocket (0.8 s)
 function hatWearPose(u: number): Partial<Pose> {
   const fly = u < 0.9 ? u / 0.9 : u < 7.4 ? 1 : clamp01(1 - (u - 7.4) / 0.8)
+  if (u < 0.9) return { hat: { fly }, mouth: 'smile', arm: 'up', rear: 'up' }
+  if (u >= 7.4) return { hat: { fly }, mouth: 'smile', arm: 'up', rear: 'up' }
+  if (u > 3.2 && u < 4.4) return { hat: { fly }, mouth: 'smile', arm: 'out', rear: 'out', lift: hopAt(u - 3.2, 0.6, 0.18) }
   if (u < 0.9) return { hat: { fly }, mouth: 'smile' }
   if (u < 1.7) return { hat: { fly }, mouth: 'smile', lift: hopAt(u - 0.9, 0.8, 0.3) }
   if (u < 7.4) return { hat: { fly }, mouth: u % 2.2 < 1.1 ? 'smile' : 'flat', lift: u > 3.2 && u < 4.4 ? hopAt(u - 3.2, 0.6, 0.18) : 0 }
@@ -446,20 +585,23 @@ function slipPose(s: Slot, u: number): Partial<Pose> {
   const ice = { x0: Math.min(s.x0, s.x1) + 0.4, x1: Math.max(s.x0, s.x1) + 1.2 }
   const slide = clamp01((u - 0.7) / 0.9)
   const x = s.x0 + s.dir * (0.5 * clamp01(u / 0.7) + 3.3 * slide * slide)
-  if (u < 0.7) return { x, ice, lift: hopAt(u, STEP, 0.1) }
-  if (u < 1.6) return { x, ice, lean: -slide * 5, bang: true, mouth: 'open', lift: 0.05 }
-  if (u < 3.4) return { x: s.x1, ice, lying: (-s.dir) as 1 | -1, stars: (Math.floor(u / 0.3) % 2 === 0 ? 1 : 2) as 1 | 2, eyes: 'closed' }
+  if (u < 0.7) return { x, ice, lift: hopAt(u, STEP, 0.1), legs: Math.floor(u / 0.3) % 2 ? 1 : 2 }
+  if (u < 1.6) return { x, ice, lean: -slide * 5, bang: true, mouth: 'open', lift: 0.05, legs: 3, arm: Math.floor(u / 0.12) % 2 ? 'up' : 'out', rear: Math.floor(u / 0.12) % 2 ? 'out' : 'up' }
+  if (u < 3.4) return { x: s.x1, ice, lying: (-s.dir) as 1 | -1, stars: (Math.floor(u / 0.3) % 2 === 0 ? 1 : 2) as 1 | 2, eyes: 'closed', legs: 3, arm: 'out', rear: 'out' }
   return { x: s.x1, ice, lean: Math.sin((u - 3.4) * 18) * 2, mouth: 'open' }
 }
 
 // ---------- What a click does ----------
 
 export type Reaction = 'fall' | 'startle' | 'dance'
+// How long the flinch after a failed tool and the squeeze of a compaction last
+export const OOPS_S = 2
+export const SQUEEZE_S = 2.6
 export const REACTION_S: Record<Reaction, number> = { fall: 3.0, startle: 1.2, dance: 4.4 }
 
 // A reaction laid over the pose it was in (`base`): tips over and lies dizzy, or jumps with a bang, or dances
 export function reactionPose(kind: Reaction, u: number, base: Pose): Pose {
-  const p: Pose = { ...base, drops: [], zs: 0, heart: -1, bang: false, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, lying: 0, lean: 0, stars: 0 }
+  const p: Pose = { ...base, drops: [], zs: 0, heart: -1, bang: false, laptop: -1, laptopFly: 0, laptopOpen: 0, shiver: false, lying: 0, lean: 0, stars: 0, legs: 0, arm: 'up', rear: 'up', item: null, squash: 0 }
   if (kind === 'startle') {
     p.lift = hopAt(u, 0.6, 0.45)
     p.bang = true
@@ -469,6 +611,10 @@ export function reactionPose(kind: Reaction, u: number, base: Pose): Pose {
     p.x = base.x + Math.sin(u * 11) * 0.12
     p.mouth = 'smile'
     p.heart = Math.floor(u / 0.55) % 2 === 0 ? 0 : 1
+    const odd = Math.floor(u / 0.55) % 2 === 1
+    p.arm = odd ? 'out' : 'up'
+    p.rear = odd ? 'up' : 'out'
+    p.legs = odd ? 2 : 1
   } else if (u < 0.45) {
     // wobbles, harder and harder
     p.lean = Math.sin(u * 30) * (1 + u * 6)
@@ -479,9 +625,33 @@ export function reactionPose(kind: Reaction, u: number, base: Pose): Pose {
     p.stars = Math.floor(u / 0.3) % 2 === 0 ? 1 : 2
     p.eyes = 'closed'
     p.lift = 0
+    p.arm = p.rear = 'out'
+    p.legs = 3
   } else {
     p.lean = Math.sin((u - 2.3) * 18) * 2
     p.mouth = 'open'
   }
   return p
+}
+
+// A tool failed: it flinches and a little milk goes over, without putting away what it works with
+export function oopsPose(u: number, base: Pose): Pose {
+  return {
+    ...base,
+    bang: u < 1.2,
+    mouth: 'open',
+    arm: u < 1.2 ? 'up' : base.arm,
+    rear: u < 1.2 ? 'up' : base.rear,
+    lift: u < 0.6 ? hopAt(u, 0.6, 0.3) : base.lift,
+    drops: u < 0.9 ? [{ dx: -base.dir * 1.3, lift: 1.5 * (1 - u / 0.9) }] : [],
+  }
+}
+
+// A compaction: pressed flat with its arms out, holds, springs back and hops among sparks
+export function squeezePose(u: number, base: Pose): Pose {
+  const squash = u < 0.5 ? u / 0.5 : u < 1.4 ? 1 : clamp01(1 - (u - 1.4) / 0.25)
+  const free = u >= 1.65
+  return { ...base, squash, laptop: -1, laptopFly: 0, laptopOpen: 0, item: null, hat: null, lying: 0, lean: 0, drops: [], zs: 0, heart: -1, bang: false,
+    eyes: free ? 'open' : 'closed', mouth: free ? 'smile' : 'open', arm: free ? 'up' : 'out', rear: free ? 'up' : 'out', legs: free ? 0 : 3,
+    lift: free ? hopAt(u - 1.65, 0.6, 0.3) : 0 }
 }
