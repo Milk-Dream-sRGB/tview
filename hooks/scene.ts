@@ -24,14 +24,13 @@ export type Ctl = {
   squeezeSeen: number | null
   squeezeAt: number
   react: { kind: Reaction; at: number } | null
-  lastClick: number
   clicks: number
   // Where it stands, for a click to find it
   x: number
   top: number
 }
 
-export const newCtl = (now: number): Ctl => ({ t0: now, paused: 0, workStart: null, cheerFrom: null, busyAt: now, gear: null, gearAt: 0, oopsSeen: null, oopsAt: 0, squeezeSeen: null, squeezeAt: 0, react: null, lastClick: 0, clicks: 0, x: 0, top: 0 })
+export const newCtl = (now: number): Ctl => ({ t0: now, paused: 0, workStart: null, cheerFrom: null, busyAt: now, gear: null, gearAt: 0, oopsSeen: null, oopsAt: 0, squeezeSeen: null, squeezeAt: 0, react: null, clicks: 0, x: 0, top: 0 })
 
 const CHEER_MS = 2400
 const GEAR_MS = 4000
@@ -111,8 +110,11 @@ function poseNow(c: Ctl, props: Props, columns: number, now: number, still: bool
   if (c.squeezeAt && now - c.squeezeAt < SQUEEZE_S * 1000) pose = squeezePose((now - c.squeezeAt) / 1000, pose)
   if (c.react) {
     const u = (now - c.react.at) / 1000
-    if (u < REACTION_S[c.react.kind]) pose = reactionPose(c.react.kind, u, pose)
-    else c.react = null
+    if (u < REACTION_S[c.react.kind]) {
+      pose = reactionPose(c.react.kind, u, pose)
+      // the camera needs room in front of it: at an edge it turns round
+      if (c.react.kind === 'camera' && (pose.x + pose.dir * 5 > columns || pose.x + pose.dir * 5 < 0)) pose = { ...pose, dir: (pose.dir * -1) as 1 | -1 }
+    } else c.react = null
   }
   if (props.chill) pose = { ...pose, shiver: true, x: pose.x + Math.sin(now / 45) * 0.06 }
   if (props.hot) pose = { ...pose, sweat: true }

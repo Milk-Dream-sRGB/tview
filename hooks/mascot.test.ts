@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { BODY, HEAD_HAT, HAT_ROWS, HEART, LAPTOP_H, LAPTOP_W, MASCOT_ROWS, PX_H, PX_W, REACTION_S, SPRITE_H, SPRITE_W, TIE, buildPlan, hatPixels, laptopPixels, moodOf, parseMascotMode, poseAt, reactionPose, scarfPixels, snowmanPixels, stowPose, workPose } from './mascot'
+import { BODY, HEAD_HAT, HAT_ROWS, HEART, LAPTOP_H, LAPTOP_W, MASCOT_ROWS, PX_H, PX_W, REACTION_S, CLICKS, SPRITE_H, SPRITE_W, TIE, buildPlan, hatPixels, laptopPixels, moodOf, parseMascotMode, poseAt, reactionPose, scarfPixels, snowmanPixels, stowPose, workPose } from './mascot'
 import type { Mood, Pixel } from './mascot'
 import type { Season } from './season'
 
@@ -141,6 +141,20 @@ test('mascot: a click tips it over, lying dizzy, then it gets up; or startles; o
   expect(at('startle', 0.3).lift).toBeGreaterThan(0.2)
   expect(at('dance', 1).heart).toBeGreaterThanOrEqual(0)
   expect(REACTION_S.fall).toBeGreaterThan(REACTION_S.startle)
+})
+
+test('mascot: the clicks take turns: a fall, a leap, a shiver, the camera, a dance, a wave, a start', () => {
+  const base = poseAt(buildPlan(100, 0), 1)
+  expect(new Set(CLICKS).size).toBe(7)
+  for (const k of CLICKS) expect(REACTION_S[k]).toBeGreaterThan(1)
+  expect(reactionPose('jump', 0.85, base).lift).toBeGreaterThan(0.7)
+  // even the highest leap, with a hat on, stays inside the region
+  expect(reactionPose('jump', 0.85, base).lift + (SPRITE_H + HAT_ROWS) * PX_H).toBeLessThan(MASCOT_ROWS)
+  expect(reactionPose('shiver', 1, base).shiver).toBe(true)
+  expect(reactionPose('camera', 1.25, base).item).toBe('camera')
+  expect(reactionPose('camera', 1.25, base).flash).toBe(true)
+  expect(reactionPose('camera', 5, base).item).toBe('photo')
+  expect(reactionPose('wave', 1.5, base).arm).not.toBe('down')
 })
 
 test('mascot: the drawing is a set of well formed pixels in Claude\'s colours, a hat for every season', () => {

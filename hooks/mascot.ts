@@ -854,11 +854,13 @@ function slipPose(s: Slot, u: number): Partial<Pose> {
 
 // ---------- What a click does ----------
 
-export type Reaction = 'fall' | 'startle' | 'dance'
+export type Reaction = 'fall' | 'jump' | 'shiver' | 'camera' | 'dance' | 'wave' | 'startle'
+// What the clicks do, one after another
+export const CLICKS: Reaction[] = ['fall', 'jump', 'shiver', 'camera', 'dance', 'wave', 'startle']
 // How long the flinch after a failed tool and the squeeze of a compaction last
 export const OOPS_S = 2
 export const SQUEEZE_S = 2.6
-export const REACTION_S: Record<Reaction, number> = { fall: 3.0, startle: 1.2, dance: 4.4 }
+export const REACTION_S: Record<Reaction, number> = { fall: 3.0, jump: 1.8, shiver: 2.4, camera: 6, dance: 4.4, wave: 2.6, startle: 1.2 }
 
 // A reaction laid over the pose it was in (`base`): tips over and lies dizzy, or jumps with a bang, or dances
 export function reactionPose(kind: Reaction, u: number, base: Pose): Pose {
@@ -876,6 +878,30 @@ export function reactionPose(kind: Reaction, u: number, base: Pose): Pose {
     p.arm = odd ? 'out' : 'up'
     p.rear = odd ? 'up' : 'out'
     p.legs = odd ? 2 : 1
+  } else if (kind === 'jump') {
+    // a crouch, a high leap with its legs tucked, and a soft landing
+    const up = u > 0.3 && u < 1.4
+    p.lift = up ? Math.sin((Math.PI * (u - 0.3)) / 1.1) * 0.85 : 0
+    p.squash = u < 0.3 ? (u / 0.3) * 0.5 : u > 1.4 && u < 1.6 ? 0.4 : 0
+    p.arm = p.rear = up ? 'up' : 'out'
+    p.legs = up ? 3 : 0
+    p.mouth = 'smile'
+  } else if (kind === 'shiver') {
+    p.x = base.x + Math.sin(u * 45) * 0.12
+    p.shiver = true
+    p.eyes = 'closed'
+    p.mouth = 'open'
+    p.arm = p.rear = 'low'
+    p.legs = Math.floor(u / 0.14) % 2 ? 1 : 2
+  } else if (kind === 'camera') {
+    Object.assign(p, { lift: 0, legs: 0, eyes: 'open' }, photoPose(u))
+  } else if (kind === 'wave') {
+    p.arm = Math.floor(u / 0.28) % 2 ? 'wave' : 'up'
+    p.rear = 'down'
+    p.mouth = 'smile'
+    p.lift = 0
+    p.legs = 0
+    p.heart = u > 1 ? (Math.floor(u / 0.55) % 2 === 0 ? 0 : 1) : -1
   } else if (u < 0.45) {
     // wobbles, harder and harder
     p.lean = Math.sin(u * 30) * (1 + u * 6)

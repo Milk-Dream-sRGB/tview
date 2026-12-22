@@ -1,6 +1,7 @@
 import type { ClientSurface } from 'claude-code'
 
-import { MASCOT_ROWS } from './mascot'
+import { CLICKS, MASCOT_ROWS } from './mascot'
+import type { Reaction } from './mascot'
 import { half, newCtl, scene } from './scene'
 import type { Ctl, Props, Rect } from './scene'
 
@@ -36,10 +37,9 @@ export default function Carton(props: Props, surface: ClientSurface<State>) {
       // On the carton: its width, and from its top down to the ground
       if (Math.abs(x - c.x) > half + 0.5 || y < c.top - 0.3) return
       const now = Date.now()
-      const quick = now - c.lastClick < 1300
-      c.lastClick = c.busyAt = now
+      c.busyAt = now
+      c.react = { kind: CLICKS[c.clicks % CLICKS.length] as Reaction, at: now }
       c.clicks += 1
-      c.react = { kind: quick ? 'dance' : c.clicks % 3 === 0 ? 'startle' : 'fall', at: now }
       surface.setState({ m: made, n: ++made.n })
     })
   }
