@@ -35,6 +35,7 @@ const RU = (brief: string): Text => ({
       ['Спидометр', 'Нажатие на значок контекста открывает боковую панель: чат и кеш, таблица цены следующего запроса, лимиты со временем до сброса и кнопкой обновления, переключатель коротких ответов, агенты (нажатие открывает агента).'],
       ['Две строки', 'Это short: мод незаметно добавляет к вашему сообщению просьбу отвечать коротко и по делу. Нажатия идут по кругу. Первое включает на одно сообщение (точка на второй строке), после отправки выключается само. Второе включает для всех сообщений во всех чатах (точка на каждой строке). Третье выключает.'],
       ['Что добавляется', brief],
+      ['Щит', 'Открывает меню режимов разрешений приложения (то же, что Ctrl+Shift+M): выбираете режим сами. Для этого мод нажимает сочетание клавиш за вас.'],
       ['Квадрат на квадрате', 'Нажатие открывает этот чат (значки объяснены ниже).'],
     ]],
     ['Effort и цена', [
@@ -86,6 +87,7 @@ const EN = (brief: string): Text => ({
       ['Gauge', 'Pressing the context icon opens a side pane: the chat and its cache, a table of what the next request costs, the limits with the time to their reset and a refresh button, the short answers switch, the agents (pressing one opens it).'],
       ['Two lines', 'This is short: the mod quietly adds to your message an ask to answer briefly and to the point. Presses go round. The first turns it on for one message (a dot on the second line), it turns itself off after sending. The second turns it on for every message in every chat (a dot on each line). The third turns it off.'],
       ['What is added', brief],
+      ['Shield', 'Opens the app\'s permission mode menu (the same as Ctrl+Shift+M, Cmd+Shift+M on macOS): you pick the mode. The mod presses the shortcut for you.'],
       ['Square over a square', 'Pressing it opens that chat (the icons are explained below).'],
     ]],
     ['Effort and price', [

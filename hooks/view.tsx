@@ -5,7 +5,7 @@ import { aboutShare, aboutUsd, cacheMsLeft, isWarm, resendTokens, stepCost } fro
 import type { CacheState } from './cost'
 import { CACHE_TTL_MS, DOT_GREEN, PALE_ORANGE, PALE_RED, PALE_YELLOW, renewBadge } from './shared'
 import type { ShortMode } from './shared'
-import { agentsIcon, writeIcon, cacheIcon, chatIcon, ctxIcon, fiveIcon, inputIcon, outputIcon, readIcon, resetIcon, shortIcon, stepsIcon, turnsIcon, weekIcon } from './icons'
+import { agentsIcon, writeIcon, cacheIcon, chatIcon, ctxIcon, fiveIcon, inputIcon, modeIcon, outputIcon, readIcon, resetIcon, shortIcon, stepsIcon, turnsIcon, weekIcon } from './icons'
 import { PANEL_ROWS, groundFill, seasonLayers } from './season'
 import type { Season } from './season'
 import { NB, GAP, SEP_W, isSep, cacheLeft as cacheText, fitRow, fmt, chatCounts, pie, resetLeft, slot } from './layout'
@@ -37,7 +37,7 @@ export type BandInput = {
 }
 // `Svg` exists on the desktop only; without it the glyph in `text` is drawn
 type BandUi = ClientElements & { Svg?: ElementConstructor<SvgProps> }
-type BandActions = { toggleShort: () => void; open: (link: string) => void; refresh: () => void; openPane: () => void; usage: () => void }
+type BandActions = { toggleShort: () => void; open: (link: string) => void; refresh: () => void; openPane: () => void; usage: () => void; modeMenu: () => void }
 
 // 5-hour limit: green up to 5% (a fresh window), the usual colour from 6 to 95, red from 96
 const alert = (p: number) => (Math.round(p) >= 96 ? PALE_RED : Math.round(p) <= 5 ? DOT_GREEN : undefined)
@@ -137,12 +137,13 @@ export function bandInfo(v: BandInput, svg = false) {
   const lt = tk && !(cacheMs !== null && cacheMs <= 0) ? tk : null
   const dots = v.others.filter(o => CACHE_TTL_MS - (t - o.at) > 0)
 
-  // Left: the 5-hour limit and its reset, a gap, the short button
+  // Left: the 5-hour limit and its reset, a gap, the short button and the mode menu (desktop only: it has the menu)
   const left: Item[] = [
     ...(f && fiveText ? [withIcon('five', `${pie(f.percent)}${NB}${fiveText}`, fiveIcon(f.percent, alert(f.percent)), fiveText, '5-hour limit', svg, alert(f.percent))] : []),
     ...(resetMs !== null ? [withIcon('reset', `↺${NB}${resetLeft(resetMs)}`, resetIcon(resetMs), undefined, 'Time to the 5-hour reset', svg)] : []),
     sep('sep1'),
     withIcon('short', `${SHORT_GLYPH[v.short]}${NB}short`, shortIcon(v.short), undefined, SHORT_ALT[v.short], svg),
+    ...(svg ? [withIcon('mode', '◇', modeIcon(), undefined, 'Permission mode menu', svg)] : []),
   ]
 
   // Middle, in the true centre: context, turns, the share of the limit of an expensive turn, the cache timer, agents
@@ -240,6 +241,7 @@ export function renderBand({ Box, Text, Button, Svg }: BandUi, v: BandInput, act
   const node = (it: Item) =>
     isSep(it) || it.pad ? <Box key={it.key} width={[...it.text].length} height={1} />
     : it.key === 'short' ? press(it, 'short', act.toggleShort)
+    : it.key === 'mode' ? press(it, 'mode', act.modeMenu)
     : it.key === 'five' ? pressIcon(it, 'five', act.refresh)
     : it.key === 'week' ? pressIcon(it, 'week', act.usage)
     : it.key === 'ctx' ? pressIcon(it, 'ctx', act.openPane)

@@ -43,7 +43,7 @@ export const chatCounts = (turns: number | null, images: number | null) =>
   images ? `${turns ?? '—'}/${images}` : turns === null ? null : `${turns}`
 
 // What goes first when the band is narrow (the user's order, 0.48). What is not here (the limits, the dots) never goes.
-export const DROP = ['fresh', 'steps', 'output', 'written', 'read', 'turns', 'short', 'cache', 'agents', 'next', 'ctx']
+export const DROP = ['fresh', 'steps', 'output', 'written', 'read', 'turns', 'mode', 'short', 'cache', 'agents', 'next', 'ctx']
 
 // Only when even the limits and the dots do not fit (a very small window, 0.61.0): the free places and the dots
 // go, then the reset icon. The two limits stay; before this a row too wide for its box was squeezed by the

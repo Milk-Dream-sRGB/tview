@@ -7,8 +7,8 @@ const LANGS: Lang[] = ['ru', 'en']
 
 // The band's icons are vector drawings, so a text card names them: each name must stand in its language's text
 const HELP_ICONS: Record<Lang, string[]> = {
-  ru: ['Дуга', 'Пять сегментов', 'Спидометр', 'Серая середина', 'Снежинка', 'Яркая середина', 'Перевёрнутая стопка', 'Точка внизу', 'Точка вверху', 'Две строки', 'Стопка', 'Орбита', 'Семь сегментов', 'Точка в углу недельного значка', 'Квадрат на квадрате'],
-  en: ['Arc', 'Five segments', 'Gauge', 'Grey core', 'Snowflake', 'Bright core', 'Upside-down stack', 'Dot at the bottom', 'Dot at the top', 'Two lines', 'Stack', 'Orbit', 'Seven segments', 'Dot on the weekly icon', 'Square over a square'],
+  ru: ['Дуга', 'Пять сегментов', 'Спидометр', 'Серая середина', 'Снежинка', 'Яркая середина', 'Перевёрнутая стопка', 'Точка внизу', 'Точка вверху', 'Две строки', 'Стопка', 'Орбита', 'Семь сегментов', 'Точка в углу недельного значка', 'Квадрат на квадрате', 'Щит'],
+  en: ['Arc', 'Five segments', 'Gauge', 'Grey core', 'Snowflake', 'Bright core', 'Upside-down stack', 'Dot at the bottom', 'Dot at the top', 'Two lines', 'Stack', 'Orbit', 'Seven segments', 'Dot on the weekly icon', 'Square over a square', 'Shield'],
 }
 
 test('help: every icon of the band is explained, in both languages', () => {

@@ -56,7 +56,7 @@ test('the band draws on the desktop and the terminal, and its buttons press', as
     const ui = await $.ui.mount({ ...BAND, surface })
     expect(await ui.drawn()).toBeDefined()
     const keys = (await ui.findAll({ type: 'Button' })).map(b => b.key)
-    expect(keys).toEqual(['five', 'short', 'ctx', 'go0', 'week'])
+    expect(keys).toEqual(['five', 'short', 'mode', 'ctx', 'go0', 'week'])
     // on the desktop the pressed items are cards: the vector icon lies inside the Button
     if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).length).toBeGreaterThan(5)
     // a press lands on the Button that holds the icon and its value
@@ -70,7 +70,7 @@ test('the home page of a new chat: the engine names the place, the pictures stan
   const kept = engine(on)
   const ui = await $.ui.mount({ ...BAND, requestId: 'above-prompt-draft', surface: 'desktop' })
   const buttons = await ui.findAll({ type: 'Button' })
-  expect(buttons.map(b => b.key)).toEqual(['five', 'short', 'ctx', 'go0', 'week'])
+  expect(buttons.map(b => b.key)).toEqual(['five', 'short', 'mode', 'ctx', 'go0', 'week'])
   for (const b of buttons) expect(b.props.label).toBe('\u2800')
   await ui.press({ key: 'short' })
   expect(kept.get('shortMode')?.value).toBe('once')

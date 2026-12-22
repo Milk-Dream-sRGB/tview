@@ -1,6 +1,6 @@
 import { test, expect } from 'claude-code/testing'
 
-import { keepActive, nextShort, openCommand, parseRenew, renewBadge, renewDaysLeft, swatchOf, withId, DOT_GREEN, PALE_RED, PALE_YELLOW } from './shared'
+import { keepActive, modeMenuCommand, nextShort, openCommand, parseRenew, renewBadge, renewDaysLeft, swatchOf, withId, DOT_GREEN, PALE_RED, PALE_YELLOW } from './shared'
 
 const LINK = 'claude://claude.ai/epitaxy/local_00000000-0000-4000-8000-000000000000'
 
@@ -64,4 +64,11 @@ test('renew: monthly is a day, yearly is day.month, anything else is refused; a 
   expect(renewDaysLeft(1022, at(2026, 10, 7))).toBe(15)
   expect(renewDaysLeft(1022, at(2026, 10, 23))).toBe(364)
   expect(renewDaysLeft(229, at(2026, 2, 1))).toBe(27)
+})
+
+test('modeMenuCommand: presses the menu shortcut and nothing else', () => {
+  const win = modeMenuCommand(true)
+  expect(win[0]).toBe('powershell')
+  expect(win.join(' ')).toContain('17, 16, 77')
+  expect(modeMenuCommand(false).join(' ')).toContain('key code 46 using {command down, shift down}')
 })

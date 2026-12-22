@@ -25,7 +25,7 @@ const input = (over: Partial<BandInput> = {}): BandInput => ({
   ...over,
 })
 const calls: string[] = []
-const acts = { toggleShort: () => void calls.push('short'), open: (l: string) => void calls.push(`open ${l}`), refresh: () => void calls.push('refresh'), openPane: () => void calls.push('pane'), usage: () => void calls.push('usage') }
+const acts = { toggleShort: () => void calls.push('short'), open: (l: string) => void calls.push(`open ${l}`), refresh: () => void calls.push('refresh'), openPane: () => void calls.push('pane'), usage: () => void calls.push('usage'), modeMenu: () => void calls.push('mode') }
 const draw = (over: Partial<BandInput> = {}) => renderBand(fakeUi, input(over), acts)
 
 test('band: every item of a roomy band is drawn with its value', () => {
@@ -184,7 +184,7 @@ test('band: with Svg the icons are drawn as vectors and the presses are kept', (
   const Svg = (props: Record<string, unknown>) => ({ type: 'Svg', props })
   const tree = renderBand({ ...(fakeUi as object), Svg } as never, input({ bodyColumns: 130, five: { percent: 25, resetsAt: new Date(T + 2 * HOUR).toISOString() } }), acts)
   const svgs = all(tree).filter(n => n.type === 'Svg')
-  expect(svgs.length).toBe(11)
+  expect(svgs.length).toBe(12)
   for (const s of svgs) {
     expect(String(s.props.source)).toContain('<svg')
     expect(String(s.props.alt).length > 0 || /M8 2v12/.test(String(s.props.source))).toBe(true)
@@ -205,7 +205,7 @@ test('band: with Svg the icons are drawn as vectors and the presses are kept', (
   expect(shown(tree)).toContain('62%')
   // the countdown and the cache timer have no digits any more
   expect(shown(tree).some(t => /^[↺△]/.test(t))).toBe(false)
-  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'ctx', 'week'])
+  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'mode', 'ctx', 'week'])
   calls.length = 0
   ;(button(tree, 'short')?.props.onPress as () => void)()
   expect(calls).toEqual(['short'])
@@ -271,7 +271,7 @@ test('band: the season lies under the row, first among the siblings, drawn in a 
   expect(first?.props.overflow).toBe('hidden')
   expect(first?.props.top).toBe(-1)
   expect(first?.props.height).toBe(3)
-  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'ctx', 'week'])
+  expect(buttons(tree).map(b => b.props.key)).toEqual(['five', 'short', 'mode', 'ctx', 'week'])
   // no season, no images; without Svg (the terminal) nothing is drawn either
   expect(seasonImages(renderBand(withSvg, input(), acts)).length).toBe(0)
   expect(all(renderBand(fakeUi, input({ season: 'winter' }), acts)).some(n => n.props.key === 'season')).toBe(false)
@@ -295,7 +295,7 @@ test('band: on the home page of a new chat no picture sits inside a Button, and 
   const Svg = (p: object) => ({ type: 'Svg', props: p, children: [] })
   const tree = renderBand({ ...(fakeUi as object), Svg } as never, input({ isDraft: true }), acts)
   const pressable = buttons(tree)
-  expect(pressable.map(b => b.props.key).sort()).toEqual(['ctx', 'five', 'short', 'week'])
+  expect(pressable.map(b => b.props.key).sort()).toEqual(['ctx', 'five', 'mode', 'short', 'week'])
   for (const b of pressable) {
     expect(all(b).filter(n => n.type === 'Svg').length).toBe(0)
     expect(b.props.label).toBe('\u2800')
@@ -303,6 +303,6 @@ test('band: on the home page of a new chat no picture sits inside a Button, and 
   const alts = all(tree).filter(n => n.type === 'Svg').map(n => String(n.props.alt))
   for (const alt of ['5-hour limit', 'Context', 'Short answer: off', 'Weekly limit']) expect(alts).toContain(alt)
   calls.length = 0
-  for (const key of ['five', 'week', 'ctx', 'short']) (button(tree, key)?.props.onPress as () => void)()
-  expect(calls).toEqual(['refresh', 'usage', 'pane', 'short'])
+  for (const key of ['five', 'week', 'ctx', 'short', 'mode']) (button(tree, key)?.props.onPress as () => void)()
+  expect(calls).toEqual(['refresh', 'usage', 'pane', 'short', 'mode'])
 })

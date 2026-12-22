@@ -88,6 +88,19 @@ export const swatchOf = (label: string) =>
   label.startsWith('● ') ? ({ зелёный: DOT_GREEN, жёлтый: PALE_YELLOW, красный: PALE_RED, green: DOT_GREEN, yellow: PALE_YELLOW, red: PALE_RED } as Record<string, string>)[label.slice(2)]
   : undefined
 
+// The command that presses the app's own shortcut for its permission mode menu (Ctrl+Shift+M, Cmd+Shift+M on
+// macOS): a mod has no way to open that menu itself. It only opens the menu, the person picks the mode.
+// Windows: virtual key codes (Ctrl 17, Shift 16, M 77), so the keyboard layout does not matter.
+const WIN_MENU_KEYS = [
+  `$k = Add-Type -Name Keys -Namespace Tview -PassThru -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, System.UIntPtr e);'`,
+  'foreach ($v in 17, 16, 77) { $k::keybd_event($v, 0, 0, [UIntPtr]::Zero) }',
+  'foreach ($v in 77, 16, 17) { $k::keybd_event($v, 0, 2, [UIntPtr]::Zero) }',
+].join('; ')
+export const modeMenuCommand = (isWindows: boolean): string[] =>
+  isWindows
+    ? ['powershell', '-NoProfile', '-NonInteractive', '-Command', WIN_MENU_KEYS]
+    : ['osascript', '-e', 'tell application "System Events" to key code 46 using {command down, shift down}']
+
 // The command that opens a chat's link in the app: only `claude://` links, `open` on macOS, `cmd /c start`
 // on Windows (its empty first argument is the window title `start` would otherwise take the link for)
 export const openCommand = (link: string, isWindows: boolean): string[] | null =>
