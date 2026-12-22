@@ -15,6 +15,10 @@ A small band above the prompt in the Claude desktop app: your limits, context an
 | <img src="docs/icons/cache.svg" width="20" height="20"> | how long the cache stays warm | <img src="docs/icons/chat.svg" width="20" height="20"> | another chat, coloured by its cache |
 | <img src="docs/icons/requests.svg" width="20" height="20"> | requests in the last turn | | |
 
+## The milk carton
+
+A small pixel carton of milk walks along the top of the message box. It works at a laptop while an answer runs, picks up a magnifier, a hammer or a spyglass for the tool in use, follows the time of day and the season, and has two dogs for friends. `/tview mascot off` turns it off, `/tview mascot quiet` keeps it but takes no clicks, `/tview mascot on` brings it back.
+
 ## Install
 
 ```
