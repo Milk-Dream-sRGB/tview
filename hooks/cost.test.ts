@@ -6,6 +6,9 @@ import { missText, renderPane, untilText } from './pane'
 import { all, button, fakeUi, shown } from './tree'
 
 test('cost: a model is told by the longest id it starts with', () => {
+  // 5.6 must not fall through to the shorter id of 5
+  expect(priceOf('claude-opus-5-6[1m]')?.read).toBe(0.2)
+  expect(priceOf('claude-sonnet-5-6')?.name).toBe('Sonnet 5.6')
   expect(priceOf('claude-sonnet-5-5[1m]')?.name).toBe('Sonnet 5.5')
   expect(priceOf('claude-sonnet-5')?.name).toBe('Sonnet 5')
   expect(priceOf('some-other-model')).toBeNull()

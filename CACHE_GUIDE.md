@@ -13,7 +13,7 @@ This is a user guide, not part of the mod's README.
 
 | Icon | Name | Meaning |
 |---|---|---|
-| Bright box, grey core | Cache read | How many context tokens the server took from the ready cache. Cheap: 0.05 of the price of regular input on Sonnet 5.5 and Opus 5.5, 0.025 on Fable 5.2 |
+| Bright box, grey core | Cache read | How many context tokens the server took from the ready cache. Cheap: 0.05 of the price of regular input on Sonnet and Opus 5.5 and 5.6, 0.025 on Fable 5.2 |
 | Faint box, bright core | Cache write | New tokens added to the cache on this turn. 1.25× (up to 2× on the one-hour cache) of regular input |
 | Inverted stack | Requests in the turn (0.53.0) | How many requests to the model the turn made; it stands after the cache write. It explains where a large read comes from: context × number of requests |
 | Dot at the bottom | New input | Tokens outside the cache: the tail after the last cache mark. **Not the size of your message.** Since 0.53.0 it shows only from 50 per turn (odd behaviour, a possible cache miss) |
@@ -44,12 +44,12 @@ Anthropic does not publish the exact weights of the subscription limit. A rough 
 
 | Item | Coefficient |
 |---|---|
-| Cache read | 0.05× (Sonnet 5.5, Opus 5.5), 0.025× (Fable 5.2) |
+| Cache read | 0.05× (Sonnet and Opus 5.5, 5.6), 0.025× (Fable 5.2) |
 | Cache write | 1.25× (one-hour cache up to 2×) |
 | New input | 1× |
 | Output | ~5× |
 
-Example turn: read 3.0M, write 88k, output 36k ≈ 150k + ~110-175k + ~180k ≈ **450-500k** conventional tokens (Sonnet 5.5 or Opus 5.5). The read gives about a third, although in number it is tens of times bigger than the rest.
+Example turn: read 3.0M, write 88k, output 36k ≈ 150k + ~110-175k + ~180k ≈ **450-500k** conventional tokens (Sonnet or Opus 5.5, 5.6). The read gives about a third, although in number it is tens of times bigger than the rest.
 
 Look up the real price of 1% of the limit in `/tview` ("how many tokens 1% of the limit costs", the most expensive chat). It is more reliable than the coefficients above.
 
