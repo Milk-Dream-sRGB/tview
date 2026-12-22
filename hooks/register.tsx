@@ -768,7 +768,9 @@ export const register: Register = on => {
       usage: () => void guarded($, 'open', () => $.command.run({ command: 'usage' })),
       modeMenu: () => void guarded($, 'open', async () => {
         const isWindows = (await $.env.get('OS')) === 'Windows_NT' || (await $.env.get('SystemRoot')) !== undefined
-        await $.process.run(modeMenuCommand(isWindows))
+        const r = await $.process.run(modeMenuCommand(isWindows))
+        // A failed command resolves too: throw so that /tview debug names the reason
+        if (r.exitCode !== 0) throw new Error(`mode menu: exit ${r.exitCode} ${r.stderr}`)
       }),
       // Windows sets OS=Windows_NT; macOS does not set it. If `OS` is not given, the Windows variables
       // tell the same (`ComSpec`, `SystemRoot`); a failed start is kept for /tview debug, not thrown

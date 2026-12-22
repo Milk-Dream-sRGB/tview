@@ -110,7 +110,7 @@ export const shortIcon = (mode: 'off' | 'once' | 'always') =>
       : wrap(`<g ${DIM}><path d="M3 5.5h10M3 10.5h7"/></g>`)
 
 // The permission mode menu: a shield
-export const modeIcon = () => wrap('<path d="M8 2.2l5 1.8v3.6c0 3.1-2.1 5.1-5 6.2c-2.9-1.1-5-3.1-5-6.2V4z"/>')
+export const modeIcon = () => wrap(`<path d="M8 2.2l5 1.8v3.6c0 3.1-2.1 5.1-5 6.2c-2.9-1.1-5-3.1-5-6.2V4z" ${DIM}/>`)
 
 // Turns of the chat, and the images in it: a stack of three plates, the plates pile up as the chat goes on
 export const turnsIcon = () =>
