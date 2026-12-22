@@ -90,11 +90,12 @@ export const swatchOf = (label: string) =>
 
 // The command that presses the app's own shortcut for its permission mode menu (Ctrl+Shift+M, Cmd+Shift+M on
 // macOS): a mod has no way to open that menu itself. It only opens the menu, the person picks the mode.
-// Windows: virtual key codes (Ctrl 17, Shift 16, M 77), so the keyboard layout does not matter.
+// Windows: virtual key codes (Ctrl 17, Shift 16, M 77), so the keyboard layout does not matter, each with its scan
+// code (29, 42, 50): the app reads the key's `code` from the scan code and ignored a press without one (0.67.1).
 const WIN_MENU_KEYS = [
   `$k = Add-Type -Name Keys -Namespace Tview -PassThru -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, System.UIntPtr e);'`,
-  'foreach ($v in 17, 16, 77) { $k::keybd_event($v, 0, 0, [UIntPtr]::Zero) }',
-  'foreach ($v in 77, 16, 17) { $k::keybd_event($v, 0, 2, [UIntPtr]::Zero) }',
+  'foreach ($v in @(17, 29), @(16, 42), @(77, 50)) { $k::keybd_event($v[0], $v[1], 0, [UIntPtr]::Zero) }',
+  'foreach ($v in @(77, 50), @(16, 42), @(17, 29)) { $k::keybd_event($v[0], $v[1], 2, [UIntPtr]::Zero) }',
 ].join('; ')
 export const modeMenuCommand = (isWindows: boolean): string[] =>
   isWindows

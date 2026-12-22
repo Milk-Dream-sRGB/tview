@@ -268,13 +268,21 @@ export function scene(c: Ctl, props: Props, now: number, still = false): Rect[] 
     at(leafPile, pose.pile.x - (PILE_W * PX_W) / 2, rows - 4 * PX_H)
     if (pose.pile.fly > 0) at(flyingLeaves(pose.pile.fly), pose.pile.x - (8 * PX_W) / 2, rows - 16 * PX_H)
   }
-  // A little snow of its own in winter: a few flakes that drift down around it
+  // A little snow in winter, over the whole strip: one flake in each slice of the width, at a random place in it,
+  // and at another one with every fall (0.67.2: before, nine flakes bunched beside the carton)
   if (props.season === 'winter' && !still) {
     const tick = Math.floor(now / 260)
-    for (let i = 0; i < 9; i++) {
-      const y = ((tick + i * 11) % 30) * PX_H
-      const x = pose.x + ((i * 37) % 19) - 9 + (Math.floor((tick + i) / 3) % 2) * PX_W
-      if (x >= 0 && x < columns - PX_W) box(x, y, PX_W, PX_H, i % 3 ? '#dbe9ff' : '#ffffff')
+    const count = Math.max(6, Math.round(columns / 14))
+    const rnd = (n: number) => {
+      const v = Math.sin(n * 127.1 + 311.7) * 43758.5453
+      return v - Math.floor(v)
+    }
+    for (let i = 0; i < count; i++) {
+      const at = tick + Math.floor(rnd(i) * 30)
+      const fall = Math.floor(at / 30)
+      const y = (at % 30) * PX_H
+      const x = Math.min(columns - 2 * PX_W, ((i + rnd(i * 31 + fall)) * columns) / count) + (Math.floor((tick + i) / 3) % 2) * PX_W
+      if (x >= 0) box(x, y, PX_W, PX_H, i % 3 ? '#dbe9ff' : '#ffffff')
     }
   }
   const side = pose.dir

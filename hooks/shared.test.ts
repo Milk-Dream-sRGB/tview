@@ -69,6 +69,6 @@ test('renew: monthly is a day, yearly is day.month, anything else is refused; a 
 test('modeMenuCommand: presses the menu shortcut and nothing else', () => {
   const win = modeMenuCommand(true)
   expect(win[0]).toBe('powershell')
-  expect(win.join(' ')).toContain('17, 16, 77')
+  expect(win.join(' ')).toContain('@(17, 29), @(16, 42), @(77, 50)')
   expect(modeMenuCommand(false).join(' ')).toContain('key code 46 using {command down, shift down}')
 })
